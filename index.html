@@ -7,6 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
   <style>
     :root {
       --primary: #1e63e9; --primary-dark: #1750c4; --primary-soft: rgba(30, 99, 233, 0.08);
@@ -200,6 +201,8 @@
     <symbol id="i-cam" viewBox="0 0 24 24"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></symbol>
     <symbol id="i-cloud" viewBox="0 0 24 24"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/></symbol>
     <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></symbol>
+    <symbol id="i-archive" viewBox="0 0 24 24"><polyline points="21 8 21 21 3 21 3 8"/><rect x="1" y="3" width="22" height="5"/><line x1="10" y1="12" x2="14" y2="12"/></symbol>
+    <symbol id="i-edit" viewBox="0 0 24 24"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></symbol>
   </svg>
 
   <!-- Topbar -->
@@ -215,6 +218,9 @@
       </button>
       <button id="tab-btn-payment" onclick="switchTab('payment')">
         <svg class="ic"><use href="#i-receipt"/></svg> เบิกจ่าย&amp;รูปภาพ
+      </button>
+      <button id="tab-btn-archive" onclick="switchTab('archive')">
+        <svg class="ic"><use href="#i-archive"/></svg> คลังเอกสาร
       </button>
       <button id="tab-btn-templates" onclick="switchTab('templates')">
         <svg class="ic"><use href="#i-paperclip"/></svg> แม่แบบเอกสาร
@@ -352,7 +358,23 @@
       </div>
     </section>
 
-    <!-- TAB 3: ข้อมูลโรงเรียน บุคลากร & แม่ครัว -->
+    <!-- TAB 3: คลังเอกสาร -->
+    <section id="tab-archive" class="hidden">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title">คลังเอกสาร</div>
+            <div class="card-sub">ประวัติเอกสารที่สร้างไว้ กดแก้ไข คัดลอก ดาวน์โหลดใหม่ หรือลบได้ทันที</div>
+          </div>
+          <button type="button" onclick="saveCurrentToArchive()" class="btn btn-primary btn-sm">
+            <svg class="ic"><use href="#i-plus"/></svg> บันทึกชุดปัจจุบันเข้าคลัง
+          </button>
+        </div>
+        <div id="archive-list"></div>
+      </div>
+    </section>
+
+    <!-- TAB 4: ข้อมูลโรงเรียน บุคลากร & แม่ครัว -->
     <section id="tab-profile" class="hidden">
       <div class="card">
         <div class="card-header">
@@ -452,8 +474,15 @@
   <div id="toast" class="toast hidden"></div>
 
 <script>
-const API_BASE = (window.location.protocol === "file:") ? "http://127.0.0.1:8765" : "";
+const IS_LOCAL_SERVER = (window.location.hostname === "127.0.0.1" || window.location.hostname === "localhost");
+const API_BASE = IS_LOCAL_SERVER ? "" : "";
 const DEFAULT_GS_URL = "https://script.google.com/macros/s/AKfycbzzQ9UG5rWdu7wt5oRNVq8e5ZzO9Bk3UYDAW4GV1kjf72u49CBRXiTViYbclQwyx1uh/exec";
+const TEMPLATE_META = [
+  { key: "procurement", label: "เอกสารจัดจ้าง (TOR / คำสั่ง / ใบเสนอราคา / ใบสั่งจ้าง)", filename: "template_1_procurement.docx" },
+  { key: "payment", label: "เอกสารเบิกจ่ายรายงวด (ใบส่งงาน / ตรวจรับ / ขออนุมัติเบิก / ใบสำคัญรับเงิน)", filename: "template_2_payment.docx" },
+  { key: "menu_photos", label: "ใบสรุปรายการประกอบอาหาร + รูปภาพประกอบรายวัน", filename: "template_3_menu_photos.docx" }
+];
+const templateB64Cache = {};
 
 const MAIN_MENU_BANK = [
   "ข้าว + ไก่ทอด", "ข้าว + ผัดกะเพรา", "ข้าว + แกงเขียวหวานไก่",
@@ -516,20 +545,34 @@ let shopSelectedExtra = "";
 let cachedGsCode = "";
 
 async function init() {
+  // 1. Try loading shared state from Google Sheet first (so every device has identical data)
+  let loaded = false;
   try {
-    const res = await fetch(`${API_BASE}/api/state`);
-    if (!res.ok) throw new Error("api error");
-    appState = await res.json();
-    loadTemplates();
-    loadGsCode();
-  } catch (e) {
-    appState = JSON.parse(localStorage.getItem("school_lunch_state") || "null") || FALLBACK_STATE;
-    showToast("กรุณาเปิดผ่าน http://127.0.0.1:8765 เพื่อสร้างไฟล์ .docx");
+    const gsRes = await fetch(`${getGsUrl()}?action=load_state`);
+    if (gsRes.ok) {
+      const gsData = await gsRes.json();
+      if (gsData && gsData.ok && gsData.state) {
+        appState = gsData.state;
+        localStorage.setItem("school_lunch_state", JSON.stringify(appState));
+        loaded = true;
+      }
+    }
+  } catch (e) {}
+
+  // 2. Fallback to local server if available, else localStorage / FALLBACK_STATE
+  if (!loaded && IS_LOCAL_SERVER) {
+    try {
+      const res = await fetch("/api/state");
+      if (res.ok) { appState = await res.json(); loaded = true; }
+    } catch (e) {}
   }
-  const savedGsUrl = localStorage.getItem("gs_webapp_url") || DEFAULT_GS_URL;
-  localStorage.setItem("gs_webapp_url", savedGsUrl);
-  setVal("gs_webapp_url", savedGsUrl);
+  if (!loaded) {
+    appState = JSON.parse(localStorage.getItem("school_lunch_state") || "null") || FALLBACK_STATE;
+  }
+
+  localStorage.setItem("gs_webapp_url", getGsUrl());
   populateUI();
+  loadTemplates();
 }
 
 function showToast(msg) {
@@ -540,11 +583,12 @@ function showToast(msg) {
 }
 
 function switchTab(name) {
-  ["procurement", "payment", "profile", "templates"].forEach(k => {
+  ["procurement", "payment", "archive", "profile", "templates"].forEach(k => {
     document.getElementById(`tab-${k}`).classList.toggle("hidden", k !== name);
     const btn = document.getElementById(`tab-btn-${k}`);
     if (btn) btn.classList.toggle("active", k === name);
   });
+  if (name === "archive") renderArchive();
 }
 
 function setVal(id, val) { const el = document.getElementById(id); if (el) el.value = val ?? ""; }
@@ -570,6 +614,7 @@ function populateUI() {
 
   renderProcInstallments();
   renderDailyRows();
+  renderArchive();
   updateSummary();
 }
 
@@ -830,12 +875,13 @@ function handlePhotoUpload(slot, input) {
   reader.readAsDataURL(file);
 }
 
-async function autoFillWorkingDays() {
+function autoFillWorkingDays() {
   const start = getVal("pay_start_date"), end = getVal("pay_end_date");
   if (!start || !end) return alert("กรุณาเลือกวันเริ่มและวันสิ้นสุดงวดก่อนครับ");
-  const res = await fetch(`${API_BASE}/api/working-days?start=${start}&end=${end}`);
-  const data = await res.json();
-  const days = data.days.slice(0, 10);
+  const days = getAllDatesBetween(start, end).filter(iso => {
+    const wd = new Date(iso + "T12:00:00").getDay();
+    return wd !== 0 && wd !== 6;
+  }).slice(0, 10);
   const old = appState.payment.daily_rows || [];
   appState.payment.daily_rows = days.map((d, i) => ({ date: d, menu: old[i]?.menu || MENU_BANK[i % MENU_BANK.length] }));
   if (days.length > 0) { setVal("pay_installment_date", days[days.length - 1]); appState.payment.installment_date = days[days.length - 1]; }
@@ -948,7 +994,9 @@ function blobToBase64(blob) {
 async function saveState(notify = false) {
   syncFromUI();
   localStorage.setItem("school_lunch_state", JSON.stringify(appState));
-  await fetch(`${API_BASE}/api/state`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(appState) });
+  if (IS_LOCAL_SERVER) {
+    fetch("/api/state", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(appState) }).catch(() => {});
+  }
   // Auto-sync state + uploaded photos to Google Sheet & Drive
   postToGs({ action: "save_state", state: appState });
   for (const [k, dataUrl] of Object.entries(dailyPhotos)) {
@@ -966,95 +1014,429 @@ async function saveState(notify = false) {
   }
   if (notify) showToast("บันทึกข้อมูลและซิงค์ขึ้น Google Sheet แล้ว");
 }
-async function downloadDoc(kind) {
-  syncFromUI();
-  showToast("กำลังสร้างไฟล์ .docx ...");
-  let res;
+
+/* ===== Pure-JS Thai Utils & Client-Side DOCX Renderer (works on GitHub Pages!) ===== */
+const TH_DIGITS = ["ศูนย์", "หนึ่ง", "สอง", "สาม", "สี่", "ห้า", "หก", "เจ็ด", "แปด", "เก้า"];
+const TH_PLACES = ["", "สิบ", "ร้อย", "พัน", "หมื่น", "แสน", "ล้าน"];
+const TH_MONTHS_FULL = ["", "มกราคม", "กุมภาพันธ์", "มีนาคม", "เมษายน", "พฤษภาคม", "มิถุนายน", "กรกฎาคม", "สิงหาคม", "กันยายน", "ตุลาคม", "พฤศจิกายน", "ธันวาคม"];
+const TH_MONTHS_SHORT = ["", "ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."];
+
+function intToThai(n) {
+  if (!n) return "";
+  if (n >= 1000000) return intToThai(Math.floor(n / 1000000)) + "ล้าน" + intToThai(n % 1000000);
+  const s = String(n);
+  let out = "";
+  for (let i = 0; i < s.length; i++) {
+    const d = Number(s[i]), pos = s.length - i - 1;
+    if (d === 0) continue;
+    if (pos === 0 && d === 1 && s.length > 1) out += "เอ็ด";
+    else if (pos === 1 && d === 2) out += "ยี่สิบ";
+    else if (pos === 1 && d === 1) out += "สิบ";
+    else out += TH_DIGITS[d] + TH_PLACES[pos];
+  }
+  return out;
+}
+function bahtText(amount) {
+  const rounded = Math.round(Number(amount || 0) * 100) / 100;
+  let baht = Math.floor(rounded);
+  let satang = Math.round((rounded - baht) * 100);
+  if (satang === 100) { baht += 1; satang = 0; }
+  if (baht === 0 && satang === 0) return "ศูนย์บาทถ้วน";
+  let out = baht > 0 ? intToThai(baht) + "บาท" : "";
+  out += satang === 0 ? "ถ้วน" : intToThai(satang) + "สตางค์";
+  return out;
+}
+function fmtThaiDate(iso, short = false) {
+  if (!iso || !iso.includes("-")) return iso || "";
+  const [y, m, d] = iso.split("-").map(Number);
+  const be = y + 543;
+  return short ? `${d} ${TH_MONTHS_SHORT[m]} ${String(be).slice(-2)}` : `${d} ${TH_MONTHS_FULL[m]} ${be}`;
+}
+function splitThaiDateParts(iso) {
+  if (!iso || !iso.includes("-")) return ["", "", ""];
+  const [y, m, d] = iso.split("-").map(Number);
+  return [String(d), TH_MONTHS_FULL[m], String(y + 543)];
+}
+function fmtInt(n) { return Math.round(Number(n || 0)).toLocaleString("en-US"); }
+function fmtDec(n) { return Number(n || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+function safeFn(s) { return String(s || "").replace(/[\/\\\s]+/g, "-").replace(/^-|-$/g, ""); }
+function menuToLines(m) {
+  const parts = String(m || "").split("+").map(s => s.trim()).filter(Boolean);
+  return parts.map(p => `-${p}`).join("\n");
+}
+
+function buildProcurementCtx() {
+  const prof = appState.profile, proc = appState.procurement;
+  const students = Number(proc.student_count) || 0, price = Number(proc.price_per_meal) || 0;
+  const list = proc.installments || [];
+  const totalDays = list.reduce((s, i) => s + (Number(i.days) || 0), 0);
+  const totalAmt = students * price * totalDays;
+  const ctx = {
+    ...prof,
+    semester: proc.semester, academic_year: proc.academic_year, budget_year: proc.budget_year,
+    student_count: students, price_per_meal: price, total_days: totalDays,
+    total_amount_fmt: fmtInt(totalAmt), total_amount_thai: bahtText(totalAmt),
+    doc_date_proc: fmtThaiDate(proc.doc_date_proc),
+    contract_start_date: fmtThaiDate(proc.contract_start_date),
+    contract_end_date: fmtThaiDate(proc.contract_end_date),
+    valid_until_date: fmtThaiDate(proc.valid_until_date),
+    memo_tor_appoint_no: proc.memo_tor_appoint_no, order_tor_no: proc.order_tor_no,
+    memo_tor_approve_no: proc.memo_tor_approve_no, memo_request_no: proc.memo_request_no,
+    order_committee_no: proc.order_committee_no, memo_award_no: proc.memo_award_no,
+    po_no: proc.po_no, po_date: fmtThaiDate(proc.po_date)
+  };
+  for (let idx = 1; idx <= 5; idx++) {
+    const inst = list[idx - 1] || { days: 0, start_date: "", end_date: "", menus: [], selected_dates: [] };
+    const sel = (inst.selected_dates && inst.selected_dates.length) ? [...inst.selected_dates].sort() : [];
+    const days = sel.length || Number(inst.days || 0);
+    const sIso = sel[0] || inst.start_date || "", eIso = sel[sel.length - 1] || inst.end_date || "";
+    const amt = students * price * days;
+    ctx[`inst${idx}_days`] = days;
+    ctx[`inst${idx}_amount_fmt`] = fmtInt(amt);
+    ctx[`inst${idx}_due_date`] = fmtThaiDate(eIso);
+    ctx[`inst${idx}_range_short`] = (sIso && eIso) ? `${fmtThaiDate(sIso, true)} – ${fmtThaiDate(eIso, true)}` : "";
+    ctx[`inst${idx}_range_full`] = (sIso && eIso) ? `${fmtThaiDate(sIso)} – ${fmtThaiDate(eIso)}` : "";
+    const menus = inst.menus || [];
+    for (let m = 1; m <= 12; m++) ctx[`inst${idx}_m${m}`] = menus[m - 1] || "";
+  }
+  return ctx;
+}
+
+function buildPaymentCtx() {
+  const prof = appState.profile, proc = appState.procurement, pay = appState.payment;
+  const students = Number(proc.student_count) || 0, price = Number(proc.price_per_meal) || 0;
+  const rows = pay.daily_rows || [], days = rows.length;
+  const amt = students * price * days;
+  const tax = Math.round(amt * ((Number(pay.tax_rate_percent) || 0) / 100) * 100) / 100;
+  const net = Math.round((amt - tax) * 100) / 100;
+  const annual = Number(proc.annual_budget) || (amt * 10);
+  const [dd, dm, dy] = splitThaiDateParts(pay.installment_date);
+  const ctx = {
+    ...prof,
+    semester: proc.semester, academic_year: proc.academic_year, budget_year: proc.budget_year,
+    po_no: proc.po_no, po_date: fmtThaiDate(proc.po_date),
+    student_count: students, price_per_meal: price, daily_total_fmt: fmtInt(students * price),
+    installment_no: pay.installment_no, delivery_no: pay.delivery_no,
+    memo_pay_no: pay.memo_pay_no, receipt_no: pay.receipt_no,
+    installment_date: fmtThaiDate(pay.installment_date),
+    installment_day: dd, installment_month: dm, installment_year: dy,
+    installment_range_short: (pay.start_date && pay.end_date) ? `${fmtThaiDate(pay.start_date, true)} ถึงวันที่ ${fmtThaiDate(pay.end_date, true)}` : "",
+    installment_days: days,
+    installment_amount_fmt: fmtInt(amt), installment_amount_thai: bahtText(amt),
+    withholding_tax_fmt: fmtDec(tax), net_pay_fmt: fmtDec(net), net_pay_thai: bahtText(net),
+    annual_budget_fmt: fmtInt(annual), annual_budget_thai: bahtText(annual)
+  };
+  for (let idx = 1; idx <= 10; idx++) {
+    const r = rows[idx - 1] || { date: "", menu: "" };
+    ctx[`d${idx}_date_short`] = fmtThaiDate(r.date, true);
+    ctx[`d${idx}_date_full`] = fmtThaiDate(r.date, false);
+    ctx[`d${idx}_menu_inline`] = r.menu || "";
+    ctx[`d${idx}_menu_lines`] = menuToLines(r.menu || "");
+  }
+  return ctx;
+}
+
+function xmlEsc(s) {
+  return String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
+
+function makeDrawingXml(rId, idNum) {
+  const cx = 2088000, cy = 1512000; // 58mm x 42mm in EMUs
+  return `</w:t><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"><wp:extent cx="${cx}" cy="${cy}"/><wp:docPr id="${idNum}" name="Photo${idNum}"/><a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:nvPicPr><pic:cNvPr id="${idNum}" name="Photo${idNum}.jpg"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="${rId}" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing><w:t>`;
+}
+
+async function fetchTemplateBase64(key) {
+  if (templateB64Cache[key]) return templateB64Cache[key];
+  // Try Google Drive via Code.gs first
   try {
-    res = await fetch(`${API_BASE}/api/generate/${kind}`, {
-      method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ state: appState, photos: dailyPhotos })
+    const res = await fetch(`${getGsUrl()}?action=get_template&key=${key}`);
+    const data = await res.json();
+    if (data && data.ok && data.content_base64) {
+      templateB64Cache[key] = data.content_base64;
+      return data.content_base64;
+    }
+  } catch (e) {}
+  // Fallback to local server if running locally
+  if (IS_LOCAL_SERVER) {
+    const res = await fetch(`/api/templates/${key}/download`);
+    if (res.ok) {
+      const b64 = (await blobToBase64(await res.blob())).split(",").pop();
+      templateB64Cache[key] = b64;
+      return b64;
+    }
+  }
+  throw new Error(`ยังไม่ได้แนบแม่แบบ "${key}" ใน Google Drive กรุณาไปที่แท็บ "แม่แบบเอกสาร" เพื่อแนบไฟล์ .docx`);
+}
+
+async function renderDocxClientSide(key, ctx, photos) {
+  const b64 = await fetchTemplateBase64(key);
+  const zip = await JSZip.loadAsync(b64, { base64: true });
+  const xmlFiles = Object.keys(zip.files).filter(n => n.startsWith("word/") && n.endsWith(".xml"));
+
+  // Handle photos for menu_photos
+  const photoRids = {};
+  if (key === "menu_photos" && photos) {
+    let relsXml = await zip.file("word/_rels/document.xml.rels").async("string");
+    let ctXml = await zip.file("[Content_Types].xml").async("string");
+    if (!ctXml.includes('Extension="jpeg"')) {
+      ctXml = ctXml.replace("</Types>", '<Default Extension="jpeg" ContentType="image/jpeg"/></Types>');
+      zip.file("[Content_Types].xml", ctXml);
+    }
+    let idxCounter = 900;
+    for (let i = 1; i <= 10; i++) {
+      const dataUrl = photos[String(i)];
+      if (!dataUrl) continue;
+      const imgB64 = dataUrl.split(",").pop();
+      const mediaName = `media/uploaded_p${i}.jpeg`;
+      zip.file(`word/${mediaName}`, imgB64, { base64: true });
+      const rId = `rIdUp${idxCounter++}`;
+      relsXml = relsXml.replace("</Relationships>", `<Relationship Id="${rId}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="${mediaName}"/></Relationships>`);
+      photoRids[i] = makeDrawingXml(rId, idxCounter);
+    }
+    zip.file("word/_rels/document.xml.rels", relsXml);
+  }
+
+  for (const name of xmlFiles) {
+    let xml = await zip.file(name).async("string");
+    xml = xml.replace(/\{\{\s*([a-zA-Z0-9_]+)\s*\}\}/g, (_, varName) => {
+      if (key === "menu_photos" && /^p([1-9]|10)$/.test(varName)) {
+        const num = Number(varName.slice(1));
+        return photoRids[num] || "";
+      }
+      const val = ctx[varName] ?? "";
+      return xmlEsc(val).replace(/\n/g, "</w:t><w:br/><w:t>");
     });
-  } catch (e) {
-    return alert("ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์ได้ กรุณาเปิดผ่าน http://127.0.0.1:8765");
+    zip.file(name, xml);
   }
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({ detail: "เกิดข้อผิดพลาด" }));
-    return alert(err.detail || "ไม่สามารถสร้างเอกสารได้");
-  }
-  const blob = await res.blob();
-  const disp = res.headers.get("Content-Disposition") || "";
-  let filename = `document_${kind}.docx`;
-  const m = disp.match(/filename\*=UTF-8''(.+)/i);
-  if (m) filename = decodeURIComponent(m[1]);
+
+  return await zip.generateAsync({ type: "blob", mimeType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document" });
+}
+
+function triggerDownload(blob, filename) {
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url; a.download = filename; document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
+}
 
-  // Auto-backup .docx (and state) to Google Drive via Code.gs
-  if (kind !== "all_zip") {
+async function downloadDoc(kind) {
+  syncFromUI();
+  showToast("กำลังสร้างไฟล์เอกสาร...");
+  try {
+    const procCtx = buildProcurementCtx();
+    const payCtx = buildPaymentCtx();
+    const ac = procCtx.academic_year, sem = procCtx.semester, poSafe = safeFn(procCtx.po_no), instNo = payCtx.installment_no;
+    const names = {
+      procurement: `จัดจ้าง_ภาค${sem}_${ac}_ใบสั่งจ้าง_${poSafe}.docx`,
+      payment: `เบิกจ่าย_งวดที่${instNo}_${ac}.docx`,
+      menu_photos: `ส่งมอบ_งวดที่${instNo}_${ac}.docx`
+    };
+
+    if (kind === "all_zip") {
+      const z = new JSZip();
+      const b1 = await renderDocxClientSide("procurement", procCtx, null);
+      const b2 = await renderDocxClientSide("payment", payCtx, null);
+      const b3 = await renderDocxClientSide("menu_photos", payCtx, dailyPhotos);
+      z.file(names.procurement, b1);
+      z.file(names.payment, b2);
+      z.file(names.menu_photos, b3);
+      const zBlob = await z.generateAsync({ type: "blob" });
+      const zName = `เอกสารอาหารกลางวัน_งวดที่${instNo}_${ac}.zip`;
+      triggerDownload(zBlob, zName);
+      showToast(`ดาวน์โหลด ${zName} สำเร็จ`);
+      return;
+    }
+
+    const ctx = kind === "procurement" ? procCtx : payCtx;
+    const blob = await renderDocxClientSide(kind, ctx, kind === "menu_photos" ? dailyPhotos : null);
+    const filename = names[kind];
+    triggerDownload(blob, filename);
+
+    // Record in คลังเอกสาร (Archive) & sync to Google Sheet/Drive
+    addArchiveEntry(kind, filename);
     blobToBase64(blob).then(b64 => {
       postToGs({
         action: "upload_doc",
-        academic_year: appState.procurement.academic_year,
-        installment_no: appState.payment.installment_no,
+        academic_year: ac,
+        installment_no: instNo,
         doc_type: kind,
         file_name: filename,
         content_base64: b64
       });
     });
+    showToast(`ดาวน์โหลด ${filename} และบันทึกเข้าคลังแล้ว`);
+  } catch (e) {
+    alert(e.message || "เกิดข้อผิดพลาดในการสร้างเอกสาร");
   }
-  showToast(`ดาวน์โหลด ${filename} และสำรองลง Drive แล้ว`);
 }
 
-async function loadTemplates() {
-  try {
-    const res = await fetch(`${API_BASE}/api/templates`);
-    const list = await res.json();
-    const allReady = list.length === 3 && list.every(t => t.exists);
-    const dot = document.getElementById("tmpl-dot");
-    if (dot) dot.style.background = allReady ? "#12805c" : "#e5334f";
-    document.getElementById("templates-list").innerHTML = list.map(t => `
+/* ===== คลังเอกสาร (Document Archive) ===== */
+function ensureArchive() {
+  if (!Array.isArray(appState.archive)) appState.archive = [];
+  return appState.archive;
+}
+function addArchiveEntry(kind, filename) {
+  const list = ensureArchive();
+  const now = new Date();
+  const ts = `${now.getDate()}/${now.getMonth() + 1}/${now.getFullYear() + 543} ${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+  const labelMap = { procurement: "จัดจ้าง", payment: "เบิกจ่าย", menu_photos: "ส่งมอบ&รูปภาพ" };
+  list.unshift({
+    id: String(Date.now()),
+    created_at: ts,
+    doc_type: kind,
+    doc_label: labelMap[kind] || kind,
+    filename: filename,
+    installment_no: appState.payment.installment_no,
+    academic_year: appState.procurement.academic_year,
+    snapshot: JSON.parse(JSON.stringify({ procurement: appState.procurement, payment: appState.payment }))
+  });
+  if (list.length > 50) list.length = 50;
+  renderArchive();
+  saveState(false);
+}
+function saveCurrentToArchive() {
+  syncFromUI();
+  const ac = appState.procurement.academic_year, instNo = appState.payment.installment_no;
+  addArchiveEntry("payment", `ชุดข้อมูล_งวดที่${instNo}_${ac}`);
+  showToast("บันทึกชุดปัจจุบันเข้าคลังเอกสารแล้ว");
+}
+function editArchiveItem(id) {
+  const item = ensureArchive().find(x => x.id === id);
+  if (!item || !item.snapshot) return;
+  appState.procurement = JSON.parse(JSON.stringify(item.snapshot.procurement));
+  appState.payment = JSON.parse(JSON.stringify(item.snapshot.payment));
+  populateUI();
+  switchTab(item.doc_type === "procurement" ? "procurement" : "payment");
+  showToast(`โหลด "${item.filename}" มาแก้ไขแล้ว`);
+}
+function duplicateArchiveItem(id) {
+  const list = ensureArchive();
+  const item = list.find(x => x.id === id);
+  if (!item) return;
+  const copy = JSON.parse(JSON.stringify(item));
+  copy.id = String(Date.now());
+  const now = new Date();
+  copy.created_at = `${now.getDate()}/${now.getMonth() + 1}/${now.getFullYear() + 543} ${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+  copy.filename = `${item.filename} (สำเนา)`;
+  list.unshift(copy);
+  renderArchive();
+  saveState(false);
+  showToast("คัดลอกเอกสารในคลังแล้ว");
+}
+function deleteArchiveItem(id) {
+  const list = ensureArchive();
+  const idx = list.findIndex(x => x.id === id);
+  if (idx >= 0) {
+    list.splice(idx, 1);
+    renderArchive();
+    saveState(false);
+    showToast("ลบออกจากคลังเอกสารแล้ว");
+  }
+}
+function renderArchive() {
+  const el = document.getElementById("archive-list");
+  if (!el) return;
+  const list = ensureArchive();
+  if (!list.length) {
+    el.innerHTML = `<div class="sub-box" style="text-align:center;color:var(--text-muted);padding:28px">ยังไม่มีประวัติเอกสารในคลัง — เมื่อดาวน์โหลด .docx หรือกดบันทึกเข้าคลัง ประวัติจะแสดงที่นี่</div>`;
+    return;
+  }
+  el.innerHTML = list.map(item => `
     <div class="sub-box" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px">
       <div>
-        <div style="font-weight:700">${t.label}</div>
-        <div class="card-sub">ไฟล์: ${t.filename} • ${t.size_kb} KB • ${t.variables.length} ตัวแปร</div>
+        <div style="font-weight:700;font-size:14px">${item.filename}</div>
+        <div class="card-sub">ประเภท: ${item.doc_label} • งวดที่ ${item.installment_no} ปี ${item.academic_year} • ${item.created_at}</div>
       </div>
       <div style="display:flex;gap:6px;flex-wrap:wrap">
-        <a href="${API_BASE}/api/templates/${t.key}/download" class="btn btn-outline btn-sm"><svg class="ic"><use href="#i-download"/></svg> ดาวน์โหลด</a>
-        <label class="btn btn-primary btn-sm" style="cursor:pointer">
-          <svg class="ic"><use href="#i-paperclip"/></svg> แนบ .docx ใหม่
-          <input type="file" accept=".docx" class="hidden" onchange="uploadTemplate('${t.key}', this)" />
-        </label>
-        <button onclick="resetTemplate('${t.key}')" class="btn btn-outline btn-sm">คืนค่าต้นฉบับ</button>
+        <button type="button" onclick="editArchiveItem('${item.id}')" class="btn btn-primary btn-sm"><svg class="ic"><use href="#i-edit"/></svg> แก้ไข</button>
+        <button type="button" onclick="duplicateArchiveItem('${item.id}')" class="btn btn-outline btn-sm"><svg class="ic"><use href="#i-copy"/></svg> คัดลอก</button>
+        <button type="button" onclick="deleteArchiveItem('${item.id}')" class="btn btn-danger-soft btn-sm"><svg class="ic"><use href="#i-trash"/></svg> ลบ</button>
       </div>
     </div>
   `).join("");
+}
+
+async function loadTemplates() {
+  let list = TEMPLATE_META.map(m => ({ ...m, exists: !!templateB64Cache[m.key], size_kb: 0 }));
+  try {
+    const res = await fetch(`${getGsUrl()}?action=list_templates`);
+    const data = await res.json();
+    if (data && data.ok && Array.isArray(data.templates)) {
+      list = data.templates.map(t => {
+        const meta = TEMPLATE_META.find(m => m.key === t.key) || {};
+        return { ...meta, ...t };
+      });
+    }
   } catch (e) {
-    const dot = document.getElementById("tmpl-dot");
-    if (dot) dot.style.background = "#e5334f";
+    if (IS_LOCAL_SERVER) {
+      try {
+        const res = await fetch("/api/templates");
+        if (res.ok) list = await res.json();
+      } catch (e2) {}
+    }
+  }
+
+  const allReady = list.length === 3 && list.every(t => t.exists);
+  const dot = document.getElementById("tmpl-dot");
+  if (dot) dot.style.background = allReady ? "#12805c" : "#e5334f";
+
+  document.getElementById("templates-list").innerHTML = list.map(t => `
+    <div class="sub-box" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px">
+      <div style="display:flex;align-items:center;gap:10px">
+        <span style="width:9px;height:9px;border-radius:50%;background:${t.exists ? '#12805c' : '#e5334f'};flex-shrink:0"></span>
+        <div>
+          <div style="font-weight:700">${t.label}</div>
+          <div class="card-sub">${t.exists ? `${t.filename} • ${t.size_kb} KB` : 'ยังไม่ได้แนบไฟล์แม่แบบ'}</div>
+        </div>
+      </div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap">
+        ${t.exists ? `<button type="button" onclick="downloadDriveTemplate('${t.key}', '${t.filename}')" class="btn btn-outline btn-sm"><svg class="ic"><use href="#i-download"/></svg> ดาวน์โหลด</button>` : ''}
+        <label class="btn btn-primary btn-sm" style="cursor:pointer">
+          <svg class="ic"><use href="#i-paperclip"/></svg> แนบ .docx
+          <input type="file" accept=".docx" class="hidden" onchange="uploadTemplate('${t.key}', this)" />
+        </label>
+      </div>
+    </div>
+  `).join("");
+}
+
+async function downloadDriveTemplate(key, filename) {
+  try {
+    showToast("กำลังดาวน์โหลดแม่แบบจาก Drive...");
+    const b64 = await fetchTemplateBase64(key);
+    const bin = atob(b64);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    triggerDownload(new Blob([bytes], { type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document" }), filename);
+  } catch (e) {
+    alert(e.message);
   }
 }
+
 async function uploadTemplate(key, input) {
   const file = input.files && input.files[0];
   if (!file) return;
+  if (!file.name.toLowerCase().endsWith(".docx")) return alert("กรุณาเลือกไฟล์ .docx เท่านั้น");
   const reader = new FileReader();
   reader.onload = async e => {
-    const res = await fetch(`${API_BASE}/api/templates/${key}/upload`, {
-      method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ filename: file.name, content_base64: e.target.result })
-    });
-    const data = await res.json();
-    if (!res.ok) return alert(data.detail || "อัปโหลดไม่สำเร็จ");
-    showToast(`อัปเดตแม่แบบสำเร็จ (${data.variables.length} ตัวแปร)`);
-    loadTemplates();
+    const b64Full = e.target.result;
+    const b64 = b64Full.split(",").pop();
+    templateB64Cache[key] = b64;
+    showToast("กำลังบันทึกแม่แบบลง Google Drive...");
+    try {
+      await postToGs({ action: "upload_template", key, filename: file.name, content_base64: b64 });
+      if (IS_LOCAL_SERVER) {
+        fetch(`/api/templates/${key}/upload`, {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ filename: file.name, content_base64: b64Full })
+        }).catch(() => {});
+      }
+      setTimeout(() => loadTemplates(), 1200);
+      showToast("บันทึกแม่แบบลง Google Drive สำเร็จ");
+    } catch (err) {
+      alert("บันทึกไม่สำเร็จ: " + err.message);
+    }
   };
   reader.readAsDataURL(file);
-}
-async function resetTemplate(key) {
-  await fetch(`${API_BASE}/api/templates/${key}/reset`, { method: "POST" });
-  showToast("คืนค่าแม่แบบต้นฉบับเรียบร้อย");
-  loadTemplates();
 }
 
 async function loadGsCode() {
