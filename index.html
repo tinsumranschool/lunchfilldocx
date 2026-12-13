@@ -222,13 +222,12 @@
       <button id="tab-btn-archive" onclick="switchTab('archive')">
         <svg class="ic"><use href="#i-archive"/></svg> คลังเอกสาร
       </button>
-      <button id="tab-btn-templates" onclick="switchTab('templates')">
-        <svg class="ic"><use href="#i-paperclip"/></svg> แม่แบบเอกสาร
-        <span id="tmpl-dot" style="width:8px;height:8px;border-radius:50%;background:#e5334f;display:inline-block;margin-left:2px"></span>
-      </button>
     </nav>
 
     <div class="top-actions">
+      <button id="tab-btn-templates" onclick="switchTab('templates')" title="แม่แบบเอกสาร (.docx)" class="btn btn-outline btn-sm" style="width:28px;height:28px;padding:0;justify-content:center;border-radius:999px">
+        <span id="tmpl-dot" style="width:9px;height:9px;border-radius:50%;background:#e5334f;display:inline-block"></span>
+      </button>
       <button id="tab-btn-profile" onclick="switchTab('profile')" class="btn btn-outline btn-sm">
         <svg class="ic"><use href="#i-school"/></svg> ข้อมูลโรงเรียน บุคลากร &amp; แม่ครัว
       </button>
@@ -1416,6 +1415,10 @@ async function uploadTemplate(key, input) {
   const file = input.files && input.files[0];
   if (!file) return;
   if (!file.name.toLowerCase().endsWith(".docx")) return alert("กรุณาเลือกไฟล์ .docx เท่านั้น");
+  if (templateB64Cache[key] && !confirm(`ยืนยันการเปลี่ยนไฟล์แม่แบบ "${file.name}" แทนไฟล์เดิมใช่หรือไม่?`)) {
+    input.value = "";
+    return;
+  }
   const reader = new FileReader();
   reader.onload = async e => {
     const b64Full = e.target.result;
