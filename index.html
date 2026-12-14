@@ -2,15 +2,15 @@
 <html lang="th">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>ระบบจัดทำเอกสารอาหารกลางวันโรงเรียน</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+Thai:wght@500;600&family=Sarabun:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
   <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
   <style>
     :root {
-      --primary: #1e63e9; --primary-dark: #1750c4; --primary-soft: rgba(30, 99, 233, 0.08);
+      --primary: #b85a38; --primary-dark: #9f4a2c; --primary-soft: rgba(193, 95, 60, 0.08);
       --text-dark: #1c1e21; --text-light: #4e5461; --text-muted: #8a909c;
       --bg-body: #f0f2f5; --bg-card: #ffffff; --bg-input: #f3f5f8; --bg-topbar: #ffffff;
       --border: rgba(15, 23, 42, 0.09); --border-strong: rgba(15, 23, 42, 0.16);
@@ -82,7 +82,7 @@
     .btn-outline { background: #fff; color: var(--text-dark); border-color: var(--border-strong); }
     .btn-outline:hover { background: var(--bg-input); }
     .btn-soft { background: var(--primary-soft); color: var(--primary); }
-    .btn-soft:hover { background: rgba(30, 99, 233, 0.14); }
+    .btn-soft:hover { background: rgba(193, 95, 60, 0.14); }
     .btn-warn { background: var(--warn-soft); color: var(--warn); }
     .btn-warn:hover { background: rgba(217, 119, 6, 0.2); }
     .btn-danger-soft { background: var(--neg-soft); color: var(--neg); }
@@ -132,10 +132,10 @@
       padding: 7px 10px; font-size: 13.5px; background: #fff; color: var(--text-dark);
       transition: border-color 0.15s, box-shadow 0.15s;
     }
-    .inp:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px rgba(30, 99, 233, 0.14); }
+    .inp:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px rgba(193, 95, 60, 0.14); }
 
     .sub-box {
-      background: #fafbfc; border: 1px solid var(--border);
+      background: #faf9f5; border: 1px solid var(--border);
       border-radius: 10px; padding: 14px 16px; margin-bottom: 12px;
     }
     .pill-row { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -153,7 +153,7 @@
     }
     .pay-row {
       display: grid; grid-template-columns: 70px 145px 1fr 1fr 220px; gap: 8px; align-items: center;
-      padding: 8px 10px; background: #fafbfc; border: 1px solid var(--border);
+      padding: 8px 10px; background: #faf9f5; border: 1px solid var(--border);
       border-radius: 9px; margin-bottom: 8px;
     }
     @media (max-width: 900px) {
@@ -181,12 +181,164 @@
       background: #14171c; color: #e7e9ee; padding: 14px; border-radius: 10px;
       font-size: 12px; overflow-x: auto; max-height: 300px; line-height: 1.5;
     }
+
+    /* ไฟสถานะแบบ LED: จุดกลมเรียบแบบปุ่มหน้าต่าง macOS */
+    .lamp { width: 14px; height: 14px; border-radius: 50%; flex-shrink: 0; margin: 0 6px; background: #ff5f57; box-shadow: inset 0 0 0 1px #e0443e; }
+    .lamp.on { background: #28c840; box-shadow: inset 0 0 0 1px #1aab29; }
+    .settings-nav { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+
+    /* ===== มือถือ ===== */
+    .narrow { display: none; }
+    @media (max-width: 760px) {
+      .wide { display: none; }
+      .narrow { display: inline; }
+      .topbar { height: auto; min-height: 56px; flex-wrap: wrap; gap: 8px; padding: 8px 12px; }
+      .brand { flex: 1 1 auto; font-size: 14px; gap: 8px; }
+      .top-actions { margin-left: auto; gap: 6px; }
+      .top-actions .btn { padding: 5px 9px; }
+      .settings-nav .btn { flex: 1 1 140px; justify-content: center; white-space: normal; }
+      .brand-icon { width: 30px; height: 30px; }
+      /* แท็บหลักย้ายไปอยู่ด้านล่างจอ */
+      .nav-tabs {
+        position: fixed; left: 0; right: 0; bottom: 0; z-index: 200;
+        height: auto; flex: none; gap: 0; background: #fff; border-top: 1px solid var(--border);
+        padding: 4px 6px calc(4px + env(safe-area-inset-bottom));
+      }
+      .nav-tabs button { flex: 1; flex-direction: column; justify-content: center; gap: 2px; height: 50px; margin: 0; padding: 0 4px; font-size: 12px; }
+      .nav-tabs button .ic { font-size: 19px; }
+      .nav-tabs button.active { background: var(--primary-soft); }
+      .nav-tabs button.active::after { display: none; }
+      .container { padding: 12px 10px calc(90px + env(safe-area-inset-bottom)); }
+      .card { padding: 14px 12px; }
+      .sub-box { padding: 12px 10px; }
+      .grid-2, .grid-3, .grid-4 { grid-template-columns: minmax(0, 1fr); }
+      .grid > * { grid-column: auto !important; min-width: 0; }
+      .card-header > .btn, .card-header > div { max-width: 100%; }
+      .card-header > .btn { width: 100%; justify-content: center; }
+      .btn { min-height: 38px; }
+      .card-header .btn, .brand { white-space: normal; }
+      .day-pill { padding: 8px 12px; font-size: 13px; }
+      /* 16px ป้องกัน iPhone ซูมเองตอนแตะช่องกรอก */
+      input.inp, select.inp, textarea.inp { font-size: 16px !important; min-height: 40px; min-width: 0; max-width: 100%; }
+      .menu-item-row { grid-template-columns: 1fr auto; }
+      .menu-item-row > .inp { grid-column: 1 / -1; grid-row: 2; }
+      .pay-row { grid-template-columns: minmax(0, 1fr); }
+      .pay-row > * { min-width: 0; }
+      .modal-backdrop { padding: 8px; }
+      .modal-card { padding: 14px 12px; max-height: 92vh; max-height: 92dvh; }
+      .toast { left: 12px; right: 12px; bottom: calc(72px + env(safe-area-inset-bottom)); text-align: center; }
+    }
+    /* ===== ธีมคลีน โทนครีมอุ่น ===== */
+    :root {
+      --primary-soft: rgba(193, 95, 60, 0.08);
+      --text-dark: #1f1e1b; --text-light: #56534c; --text-muted: #86827a;
+      --bg-body: #faf9f5; --bg-card: #ffffff; --bg-input: #f0eee6; --bg-topbar: #f5f4ee;
+      --border: #e8e6dc; --border-strong: #dad7cb; --shadow: none;
+    }
+    body { line-height: 1.6; }
+    .card-title, .brand, .stat-value { font-family: 'Noto Serif Thai', 'Sarabun', serif; font-weight: 600; }
+    .card-title { font-size: 17px; }
+    .card { border-radius: 16px; padding: 26px 28px; margin-bottom: 24px; }
+    .card-header { border-bottom: 0; padding-bottom: 0; margin-bottom: 22px; }
+    .grid { gap: 18px 16px; }
+    .lbl { font-weight: 500; margin-bottom: 6px; }
+    .inp { border-radius: 10px; padding: 9px 12px; }
+    .btn { border-radius: 10px; padding: 8px 14px; font-weight: 500; }
+    .btn-sm { padding: 6px 11px; border-radius: 9px; }
+    .btn-outline { border-color: var(--border-strong); }
+    .btn-success, .btn-primary { font-weight: 600; }
+    .sub-box { border-radius: 12px; padding: 18px; margin-bottom: 16px; }
+    .day-pill { border-radius: 999px; font-weight: 500; padding: 5px 12px; }
+    .menu-item-row { border-radius: 10px; padding: 8px 12px; margin-bottom: 8px; }
+    .pay-row { border-radius: 12px; padding: 12px 14px; margin-bottom: 12px; }
+    .modal-card { border-radius: 18px; }
+    .toast { background: #1f1e1b; }
+
+    /* จอใหญ่: เมนูย้ายไปเป็นแถบด้านข้าง */
+    @media (min-width: 761px) {
+      body { padding-left: 232px; }
+      .topbar {
+        position: fixed; top: 0; bottom: 0; left: 0; width: 232px; height: auto;
+        flex-direction: column; align-items: stretch; gap: 24px; padding: 20px 12px;
+        border-bottom: 0; border-right: 1px solid var(--border); overflow-y: auto;
+      }
+      .brand { padding: 0 4px; font-size: 14px; white-space: nowrap; }
+      .nav-tabs { flex: 1; height: auto; flex-direction: column; justify-content: flex-start; gap: 2px; overflow: visible; }
+      .nav-tabs button { height: 40px; flex-shrink: 0; margin: 0; padding: 0 10px; gap: 10px; font-weight: 500; }
+      .nav-tabs button:hover, .nav-tabs button.active { background: #ebe9df; color: var(--text-dark); }
+      .nav-tabs button.active::after { display: none; }
+      .nav-tabs button .ic { font-size: 17px; }
+      .top-actions { flex-wrap: wrap; border-top: 1px solid var(--border); padding-top: 14px; }
+      .top-actions .btn { flex: 1; justify-content: center; }
+      .container { max-width: 1040px; padding: 40px 36px 80px; }
+      .pay-row { grid-template-columns: 70px 145px minmax(0,1fr) minmax(0,1fr); }
+      .pay-row > :nth-child(5) { grid-column: 3 / -1; }
+    }
+    @media (max-width: 760px) {
+      .card { padding: 18px 14px; margin-bottom: 14px; }
+      .nav-tabs { background: #f5f4ee; }
+    }
+    /* ปุ่มพับ/กางแถบข้าง และปุ่มบันทึกท้ายหน้า */
+    .nav-toggle { display: none; }
+    .save-bar { position: sticky; bottom: 16px; z-index: 50; display: flex; justify-content: flex-end; pointer-events: none; }
+    .save-bar .btn { pointer-events: auto; width: 48px; height: 48px; padding: 0; justify-content: center; border-radius: 50%; font-size: 20px; box-shadow: 0 6px 18px rgba(31, 30, 27, 0.18); }
+    @media (max-width: 760px) { .save-bar { bottom: calc(68px + env(safe-area-inset-bottom)); } }
+    @media (min-width: 761px) {
+      body, .topbar { transition: padding 0.2s, width 0.2s; }
+      .brand span { flex: 1; }
+      .nav-toggle {
+        display: flex; align-items: center; justify-content: center; flex-shrink: 0; margin-left: auto;
+        width: 34px; height: 34px; border: 0; border-radius: 8px; background: transparent;
+        color: var(--text-light); font-size: 19px; cursor: pointer;
+      }
+      .nav-toggle:hover { background: #ebe9df; }
+      body.nav-collapsed { padding-left: 64px; }
+      body.nav-collapsed .topbar { width: 64px; padding: 20px 10px; align-items: center; }
+      body.nav-collapsed .brand { padding: 0; }
+      body.nav-collapsed .brand-icon, body.nav-collapsed .brand span { display: none; }
+      body.nav-collapsed .nav-tabs { width: 100%; }
+      body.nav-collapsed .nav-tabs button { justify-content: center; padding: 0; font-size: 0; }
+      body.nav-collapsed .nav-tabs button .ic { font-size: 18px; }
+      body.nav-collapsed .top-actions { flex-direction: column; }
+      body.nav-collapsed .top-actions .btn { flex: none; width: 40px; height: 38px; padding: 0; gap: 0; font-size: 0; }
+      body.nav-collapsed .top-actions .btn .ic { font-size: 16px; }
+    }
+    .proc-bar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; margin-bottom: 16px; }
+    .proc-tabs { display: flex; gap: 4px; padding: 4px; background: var(--bg-input); border-radius: 12px; }
+    .proc-tabs button { border: 0; background: transparent; border-radius: 9px; padding: 8px 14px; font-size: 13.5px; font-weight: 600; color: var(--text-light); cursor: pointer; }
+    .proc-tabs button.active { background: #fff; color: var(--text-dark); box-shadow: 0 1px 3px rgba(31, 30, 27, 0.12); }
+    @media (max-width: 760px) { .proc-tabs { width: 100%; } .proc-tabs button { flex: 1; } }
+    /* 17 ช่อง: 3 แถว แถวละ 4 และแถวสุดท้าย 5 ช่อง เต็มแถวพอดี */
+    .proc-fields { align-items: end; }
+    @media (min-width: 1100px) {
+      .proc-fields { grid-template-columns: repeat(20, minmax(0, 1fr)); }
+      .proc-fields > * { grid-column: span 5; }
+      .proc-fields > :nth-child(n+13) { grid-column: span 4; }
+    }
+    @media (min-width: 761px) and (max-width: 1099px) {
+      .proc-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .proc-fields > :last-child { grid-column: 1 / -1; }
+    }
+    #nav-open { display: none; }
+    @media (min-width: 761px) {
+      body.nav-collapsed .brand .nav-toggle { margin: 0; }
+      body.nav-hidden { padding-left: 0; }
+      body.nav-hidden .topbar { display: none; }
+      body.nav-hidden #nav-open { display: flex; position: fixed; top: 8px; left: 10px; z-index: 110; background: var(--bg-topbar); border: 1px solid var(--border); }
+    }
+    .settings-tabs { width: fit-content; max-width: 100%; flex-wrap: wrap; margin-bottom: 16px; }
+    @media (max-width: 760px) { .settings-tabs { width: 100%; } .settings-tabs button { flex: 1 1 40%; } }
+    @media (min-width: 1100px) {
+      #set-panel-school .grid > :last-child { grid-column: span 2; }
+      #set-panel-staff .grid > :last-child { grid-column: 1 / -1; }
+    }
   </style>
 </head>
 <body>
 
   <!-- SVG Icon Sprite (thin-stroke icons matching school finance.html) -->
   <svg xmlns="http://www.w3.org/2000/svg" style="display:none">
+    <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></symbol>
     <symbol id="i-doc" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="16" y2="17"/></symbol>
     <symbol id="i-receipt" viewBox="0 0 24 24"><path d="M4 2v20l3-2 3 2 2-2 2 2 3-2 3 2V2l-3 2-3-2-2 2-2-2-3 2z"/><line x1="8" y1="8" x2="16" y2="8"/><line x1="8" y1="12" x2="16" y2="12"/><line x1="8" y1="16" x2="12" y2="16"/></symbol>
     <symbol id="i-school" viewBox="0 0 24 24"><path d="M3 21h18"/><path d="M5 21V7l7-4 7 4v14"/><path d="M9 21v-6h6v6"/></symbol>
@@ -206,36 +358,33 @@
   </svg>
 
   <!-- Topbar -->
+  <button type="button" id="nav-open" class="nav-toggle" onclick="toggleSidebar()" aria-label="แสดงแถบเมนู" title="แสดงแถบเมนู"><svg class="ic" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><line x1="9" y1="4" x2="9" y2="20"/></svg></button>
   <header class="topbar">
     <div class="brand">
       <div class="brand-icon"><svg class="ic"><use href="#i-doc"/></svg></div>
       <span>อาหารกลางวันบ้านถิ่น</span>
+      <button type="button" class="nav-toggle" onclick="toggleSidebar()" aria-label="ซ่อนแถบเมนู" title="ซ่อนแถบเมนู"><svg class="ic" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><line x1="9" y1="4" x2="9" y2="20"/></svg></button>
     </div>
 
     <nav class="nav-tabs">
-      <button id="tab-btn-procurement" class="active" onclick="switchTab('procurement')">
+      <button id="tab-btn-procurement" title="จัดจ้าง" aria-label="จัดจ้าง" class="active" onclick="switchTab('procurement')">
         <svg class="ic"><use href="#i-doc"/></svg> จัดจ้าง
       </button>
-      <button id="tab-btn-payment" onclick="switchTab('payment')">
+      <button id="tab-btn-payment" title="เบิกจ่าย&amp;รูปภาพ" aria-label="เบิกจ่าย&amp;รูปภาพ" onclick="switchTab('payment')">
         <svg class="ic"><use href="#i-receipt"/></svg> เบิกจ่าย&amp;รูปภาพ
       </button>
-      <button id="tab-btn-archive" onclick="switchTab('archive')">
+      <button id="tab-btn-archive" title="คลังเอกสาร" aria-label="คลังเอกสาร" onclick="switchTab('archive')">
         <svg class="ic"><use href="#i-archive"/></svg> คลังเอกสาร
       </button>
     </nav>
 
     <div class="top-actions">
-      <button id="tab-btn-templates" onclick="switchTab('templates')" title="แม่แบบเอกสาร (.docx)" class="btn btn-outline btn-sm" style="width:28px;height:28px;padding:0;justify-content:center;border-radius:999px">
-        <span id="tmpl-dot" style="width:9px;height:9px;border-radius:50%;background:#e5334f;display:inline-block"></span>
+      <span id="tmpl-dot" class="lamp" role="status" aria-label="กำลังตรวจสอบแม่แบบ" title="กำลังตรวจสอบแม่แบบ"></span>
+      <button id="tab-btn-settings" title="ตั้งค่า" aria-label="ตั้งค่า" onclick="switchTab('profile')" class="btn btn-outline btn-sm">
+        <svg class="ic"><use href="#i-gear"/></svg> ตั้งค่า
       </button>
-      <button id="tab-btn-profile" onclick="switchTab('profile')" class="btn btn-outline btn-sm">
-        <svg class="ic"><use href="#i-school"/></svg> ข้อมูลโรงเรียน บุคลากร &amp; แม่ครัว
-      </button>
-      <button onclick="saveState(true)" class="btn btn-soft btn-sm">
-        <svg class="ic"><use href="#i-save"/></svg> บันทึก
-      </button>
-      <button onclick="downloadDoc('all_zip')" class="btn btn-success btn-sm">
-        <svg class="ic"><use href="#i-download"/></svg> โหลดทั้งหมด (.zip)
+      <button onclick="saveState(true)" class="btn btn-soft btn-sm" title="บันทึก" aria-label="บันทึก">
+        <svg class="ic"><use href="#i-save"/></svg>
       </button>
     </div>
   </header>
@@ -243,22 +392,34 @@
   <main class="container">
     <!-- TAB 1: จัดจ้าง -->
     <section id="tab-procurement">
-      <div class="card">
+      <div class="proc-bar">
+        <div class="proc-tabs" role="tablist">
+          <button type="button" role="tab" id="proc-tab-info" class="active" aria-selected="true" onclick="switchProcTab('info')">ข้อมูลจัดจ้าง</button>
+          <button type="button" role="tab" id="proc-tab-plan" aria-selected="false" onclick="switchProcTab('plan')">งวดงานและรายการอาหาร</button>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <label class="btn btn-outline" style="cursor:pointer" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.querySelector('input').click()}">
+              <svg class="ic"><use href="#i-paperclip"/></svg> นำเข้า docx
+              <input id="proc-import-file" type="file" accept=".docx" class="hidden" onchange="importProcurementDoc(this)" />
+            </label>
+            <button onclick="downloadDoc('procurement')" title="ดาวน์โหลดเอกสารจัดจ้าง (.docx)" class="btn btn-primary">
+            <svg class="ic"><use href="#i-download"/></svg> จัดจ้าง
+          </button>
+          </div>
+      </div>
+
+      <div id="proc-panel-info" class="card">
         <div class="card-header">
           <div>
             <div class="card-title">ข้อมูลจัดจ้างเหมาประกอบอาหารกลางวัน</div>
             <div class="card-sub">กำหนดข้อมูลสัญญา เลขที่เอกสาร และจำนวนงวดงาน (กด + เพิ่มงวดได้ตามต้องการ)</div>
           </div>
-          <button onclick="downloadDoc('procurement')" class="btn btn-primary">
-            <svg class="ic"><use href="#i-download"/></svg> ดาวน์โหลดเอกสารจัดจ้าง (.docx)
-          </button>
         </div>
 
-        <div class="grid grid-4">
+        <div class="grid grid-4 proc-fields">
           <div><label class="lbl">ภาคเรียนที่</label><input id="proc_semester" type="text" class="inp" oninput="syncFromUI()" /></div>
           <div><label class="lbl">ปีการศึกษา (พ.ศ.)</label><input id="proc_academic_year" type="text" class="inp" oninput="syncFromUI()" /></div>
           <div><label class="lbl">ปีงบประมาณ (พ.ศ.)</label><input id="proc_budget_year" type="text" class="inp" oninput="syncFromUI()" /></div>
-          <div><label class="lbl">งบประมาณทั้งปี (บาท)</label><input id="proc_annual_budget" type="number" class="inp" oninput="syncFromUI()" /></div>
 
           <div><label class="lbl">จำนวนนักเรียน (คน)</label><input id="proc_student_count" type="number" class="inp" oninput="syncFromUI()" /></div>
           <div><label class="lbl">ราคาต่อคน/วัน (บาท)</label><input id="proc_price_per_meal" type="number" class="inp" oninput="syncFromUI()" /></div>
@@ -279,7 +440,7 @@
         </div>
       </div>
 
-      <div class="card">
+      <div id="proc-panel-plan" class="card hidden">
         <div class="card-header">
           <div>
             <div class="card-title">แผนงวดงานและรายการอาหาร (TOR &amp; ใบสั่งจ้าง)</div>
@@ -291,6 +452,9 @@
         </div>
         <div id="proc-installments-container"></div>
       </div>
+      <div class="save-bar">
+        <button type="button" onclick="saveState(true)" class="btn btn-primary" title="บันทึกข้อมูล" aria-label="บันทึกข้อมูล"><svg class="ic"><use href="#i-save"/></svg></button>
+      </div>
     </section>
 
     <!-- TAB 2: เบิกจ่าย&รูปภาพ -->
@@ -299,19 +463,18 @@
         <div class="card-header">
           <div>
             <div class="card-title">ข้อมูลเบิกจ่ายและส่งมอบประจำงวด</div>
-            <div class="card-sub">ดึงวันที่และเมนูจากแผนจัดจ้าง หรือกำหนดวันและเมนูเองได้อิสระ</div>
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap">
-            <button onclick="downloadDoc('payment')" class="btn btn-primary">
-              <svg class="ic"><use href="#i-download"/></svg> ดาวน์โหลด เบิกจ่าย (.docx)
+            <button onclick="downloadDoc('payment')" title="ดาวน์โหลดเอกสารเบิกจ่าย (.docx)" class="btn btn-primary">
+              <svg class="ic"><use href="#i-download"/></svg> เบิกจ่าย
             </button>
-            <button onclick="downloadDoc('menu_photos')" class="btn btn-outline">
-              <svg class="ic"><use href="#i-download"/></svg> ดาวน์โหลด ส่งมอบ&amp;รูปภาพ (.docx)
+            <button onclick="downloadDoc('menu_photos')" title="ดาวน์โหลดเอกสารส่งมอบและรูปภาพ (.docx)" class="btn btn-outline">
+              <svg class="ic"><use href="#i-download"/></svg> ส่งมอบ&amp;รูปภาพ
             </button>
           </div>
         </div>
 
-        <div class="sub-box" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:var(--primary-soft);border-color:rgba(30,99,233,0.2)">
+        <div class="sub-box" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:var(--primary-soft);border-color:rgba(193,95,60,0.2)">
           <span style="font-size:13px;font-weight:700;color:var(--primary)">ดึงข้อมูลจากแผนจัดจ้าง:</span>
           <select id="pull_inst_select" class="inp" style="width:auto;min-width:130px;padding:5px 10px;font-size:13px"></select>
           <button type="button" onclick="loadFromProcurementInstallment(document.getElementById('pull_inst_select').value)" class="btn btn-primary btn-sm">
@@ -342,7 +505,6 @@
         <div class="card-header">
           <div>
             <div class="card-title">รายการอาหารรายวัน &amp; รูปภาพประกอบ</div>
-            <div class="card-sub">เลือกอาหารหลัก ผลไม้ ของหวาน หรือชอปปิ้งเมนู และแนบรูปถ่ายอาหารเฉพาะวันที่ต้องการ</div>
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap">
             <button type="button" onclick="addPaymentDayRow()" class="btn btn-outline btn-sm">
@@ -354,6 +516,9 @@
           </div>
         </div>
         <div id="daily-rows-container"></div>
+      </div>
+      <div class="save-bar">
+        <button type="button" onclick="saveState(true)" class="btn btn-primary" title="บันทึกข้อมูล" aria-label="บันทึกข้อมูล"><svg class="ic"><use href="#i-save"/></svg></button>
       </div>
     </section>
 
@@ -373,9 +538,17 @@
       </div>
     </section>
 
+    <!-- ตั้งค่า: เมนูย่อย -->
+    <div id="settings-nav" class="proc-tabs settings-tabs hidden" role="tablist">
+      <button type="button" role="tab" id="set-tab-school" onclick="switchSettingsTab('school')">ข้อมูลโรงเรียน</button>
+      <button type="button" role="tab" id="set-tab-staff" onclick="switchSettingsTab('staff')">เจ้าหน้าที่และกรรมการ</button>
+      <button type="button" role="tab" id="set-tab-vendor" onclick="switchSettingsTab('vendor')">ผู้รับจ้าง</button>
+      <button type="button" role="tab" id="tab-btn-templates" onclick="switchTab('templates')">แม่แบบเอกสาร</button>
+    </div>
+
     <!-- TAB 4: ข้อมูลโรงเรียน บุคลากร & แม่ครัว -->
     <section id="tab-profile" class="hidden">
-      <div class="card">
+      <div id="set-panel-school" class="card">
         <div class="card-header">
           <div class="card-title">ข้อมูลโรงเรียนและผู้บริหาร</div>
         </div>
@@ -392,7 +565,7 @@
         </div>
       </div>
 
-      <div class="card">
+      <div id="set-panel-staff" class="card hidden">
         <div class="card-header"><div class="card-title">เจ้าหน้าที่และคณะกรรมการตรวจรับ</div></div>
         <div class="grid grid-3">
           <div><label class="lbl">เจ้าหน้าที่พัสดุ</label><input id="prof_officer_name" type="text" class="inp" oninput="syncFromUI()" /></div>
@@ -405,7 +578,7 @@
         </div>
       </div>
 
-      <div class="card">
+      <div id="set-panel-vendor" class="card hidden">
         <div class="card-header"><div class="card-title">ข้อมูลผู้รับจ้างประกอบอาหาร (แม่ครัว/ร้านค้า)</div></div>
         <div class="grid grid-3">
           <div><label class="lbl">ชื่อ-สกุล ผู้รับจ้าง</label><input id="prof_vendor_name" type="text" class="inp" oninput="syncFromUI()" /></div>
@@ -418,6 +591,9 @@
           <div><label class="lbl">จังหวัด</label><input id="prof_vendor_province" type="text" class="inp" oninput="syncFromUI()" /></div>
           <div><label class="lbl">ที่อยู่รวม (แบบย่อ)</label><input id="prof_vendor_address" type="text" class="inp" oninput="syncFromUI()" /></div>
         </div>
+      </div>
+      <div class="save-bar">
+        <button type="button" onclick="saveState(true)" class="btn btn-primary" title="บันทึกข้อมูล" aria-label="บันทึกข้อมูล"><svg class="ic"><use href="#i-save"/></svg></button>
       </div>
     </section>
 
@@ -470,7 +646,29 @@
     </div>
   </div>
 
+  <div id="pwd-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="pwd-title" onkeydown="if(event.key==='Escape')closeTemplateLock()">
+    <form class="modal-card" style="max-width:340px" onsubmit="event.preventDefault(); unlockTemplates()">
+      <div id="pwd-title" class="card-title" style="margin-bottom:12px">ใส่รหัสผ่านเพื่อเข้าแม่แบบเอกสาร</div>
+      <input id="pwd-input" type="password" inputmode="numeric" autocomplete="off" class="inp" aria-label="รหัสผ่าน" />
+      <div id="pwd-error" role="alert" style="color:var(--neg);font-size:12.5px;min-height:20px;margin-top:4px"></div>
+      <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:8px">
+        <button type="button" onclick="closeTemplateLock()" class="btn btn-outline">ยกเลิก</button>
+        <button type="submit" class="btn btn-primary">เข้าใช้งาน</button>
+      </div>
+    </form>
+  </div>
+
   <div id="toast" class="toast hidden"></div>
+
+<script>
+// แถบซ้ายแสดงเฉพาะไอคอน และซ่อน/แสดงทั้งแถบได้ด้วยปุ่มรูปแถบข้าง (เฉพาะจอใหญ่)
+function toggleSidebar() {
+  const hidden = document.body.classList.toggle("nav-hidden");
+  try { localStorage.setItem("nav_hidden", hidden ? "1" : "0"); } catch (e) {}
+}
+document.body.classList.add("nav-collapsed");
+try { document.body.classList.toggle("nav-hidden", localStorage.getItem("nav_hidden") === "1"); } catch (e) {}
+</script>
 
 <script>
 const IS_LOCAL_SERVER = (window.location.hostname === "127.0.0.1" || window.location.hostname === "localhost");
@@ -489,7 +687,10 @@ const MAIN_MENU_BANK = [
   "ข้าว + ไข่พะโล้", "ข้าว + ต้มจืดไข่น้ำ", "ข้าว + พะแนงไก่",
   "ข้าวซอยไก่", "ข้าวมันไก่", "ข้าวผัด", "ข้าว + ต้มข่าไก่",
   "ข้าว + ผัดบวบใส่ไข่", "ข้าว + แกงกะทิฟักทองไก่", "ผัดซีอิ๊ว",
-  "ราดหน้า", "ข้าว + ไข่ลูกเขย", "ขนมจีน", "ผัดไทย"
+  "ราดหน้า", "ข้าว + ไข่ลูกเขย", "ขนมจีน", "ผัดไทย",
+  "ข้าว + หมูทอดกระเทียม", "ข้าว + ผัดผักรวมหมู", "ข้าว + แกงจืดเต้าหู้หมูสับ",
+  "ข้าว + ผัดเปรี้ยวหวานไก่", "ข้าว + ผัดฟักทองใส่ไข่", "ข้าว + แกงฮังเลหมู",
+  "ข้าว + ผัดวุ้นเส้นใส่ไข่", "ข้าวหมูแดง", "ข้าวขาหมู", "สุกี้น้ำหมู"
 ];
 const FRUIT_LIST = ["ผลไม้ตามฤดูกาล", "แตงโม", "กล้วยน้ำว้า", "ฝรั่ง", "มะละกอ", "ส้ม", "เงาะ", "สับปะรด"];
 const SWEET_LIST = ["ของหวาน", "ไอศกรีม", "ขนมไทย", "เฉาก๊วย", "ลอดช่อง", "ทับทิมกรอบ", "บัวลอย"];
@@ -581,13 +782,68 @@ function showToast(msg) {
   setTimeout(() => t.classList.add("hidden"), 3000);
 }
 
+// ล็อกหน้าแม่แบบเอกสาร ต้องใส่รหัสทุกครั้งที่เข้า
+const TEMPLATE_PASSWORD = "50260";
+let templatesUnlocked = false;
+function openTemplateLock() {
+  document.getElementById("pwd-input").value = "";
+  document.getElementById("pwd-error").textContent = "";
+  document.getElementById("pwd-modal").classList.remove("hidden");
+  document.getElementById("pwd-input").focus();
+}
+function closeTemplateLock() { document.getElementById("pwd-modal").classList.add("hidden"); }
+function unlockTemplates() {
+  const input = document.getElementById("pwd-input");
+  if (input.value !== TEMPLATE_PASSWORD) {
+    document.getElementById("pwd-error").textContent = "รหัสผ่านไม่ถูกต้อง";
+    input.value = ""; input.focus();
+    return;
+  }
+  templatesUnlocked = true;
+  closeTemplateLock();
+  switchTab("templates");
+}
+
 function switchTab(name) {
+  if (name === "templates" && !templatesUnlocked) return openTemplateLock();
+  if (name !== "templates") templatesUnlocked = false;
   ["procurement", "payment", "archive", "profile", "templates"].forEach(k => {
     document.getElementById(`tab-${k}`).classList.toggle("hidden", k !== name);
     const btn = document.getElementById(`tab-btn-${k}`);
-    if (btn) btn.classList.toggle("active", k === name);
+    if (btn) {
+      btn.classList.toggle("active", k === name);
+      btn.classList.toggle("active-pill", k === name && (k === "profile" || k === "templates"));
+    }
   });
+  const inSettings = name === "profile" || name === "templates";
+  document.getElementById("settings-nav").classList.toggle("hidden", !inSettings);
+  document.getElementById("tab-btn-settings").classList.toggle("active-pill", inSettings);
+  if (inSettings) markSettingsTab(name);
   if (name === "archive") renderArchive();
+}
+
+let settingsTab = "school";
+function markSettingsTab(name) {
+  ["school", "staff", "vendor"].forEach(k => {
+    const on = name === "profile" && k === settingsTab, b = document.getElementById(`set-tab-${k}`);
+    b.classList.toggle("active", on);
+    b.setAttribute("aria-selected", String(on));
+    document.getElementById(`set-panel-${k}`).classList.toggle("hidden", k !== settingsTab);
+  });
+  document.getElementById("tab-btn-templates").setAttribute("aria-selected", String(name === "templates"));
+}
+function switchSettingsTab(k) {
+  settingsTab = k;
+  switchTab("profile");
+}
+
+function switchProcTab(name) {
+  ["info", "plan"].forEach(k => {
+    const on = k === name, b = document.getElementById(`proc-tab-${k}`);
+    b.classList.toggle("active", on);
+    b.setAttribute("aria-selected", String(on));
+    document.getElementById(`proc-panel-${k}`).classList.toggle("hidden", !on);
+  });
 }
 
 function setVal(id, val) { const el = document.getElementById(id); if (el) el.value = val ?? ""; }
@@ -596,7 +852,7 @@ function getVal(id) { const el = document.getElementById(id); return el ? el.val
 function populateUI() {
   Object.keys(appState.profile).forEach(k => setVal(`prof_${k}`, appState.profile[k]));
   const proc = appState.procurement;
-  ["semester", "academic_year", "budget_year", "annual_budget", "student_count", "price_per_meal",
+  ["semester", "academic_year", "budget_year", "student_count", "price_per_meal",
    "doc_date_proc", "contract_start_date", "contract_end_date", "valid_until_date",
    "memo_tor_appoint_no", "order_tor_no", "memo_tor_approve_no", "memo_request_no",
    "order_committee_no", "memo_award_no", "po_no", "po_date"].forEach(k => setVal(`proc_${k}`, proc[k]));
@@ -623,7 +879,6 @@ function syncFromUI() {
   ["semester", "academic_year", "budget_year", "doc_date_proc", "contract_start_date", "contract_end_date",
    "valid_until_date", "memo_tor_appoint_no", "order_tor_no", "memo_tor_approve_no", "memo_request_no",
    "order_committee_no", "memo_award_no", "po_no", "po_date"].forEach(k => { proc[k] = getVal(`proc_${k}`); });
-  proc.annual_budget = Number(getVal("proc_annual_budget")) || 0;
   proc.student_count = Number(getVal("proc_student_count")) || 0;
   proc.price_per_meal = Number(getVal("proc_price_per_meal")) || 0;
 
@@ -762,6 +1017,7 @@ function renderProcInstallments() {
   const list = appState.procurement.installments || [];
   container.innerHTML = list.map((inst, idx) => {
     const sel = ensureSelectedDates(inst);
+    inst.days = sel.length;
     const rangeDates = getAllDatesBetween(inst.start_date, inst.end_date);
     const allDates = Array.from(new Set([...rangeDates, ...sel])).sort();
     inst.menus = inst.menus || [];
@@ -784,7 +1040,6 @@ function renderProcInstallments() {
         <div class="grid grid-3" style="margin-bottom:10px">
           <div><label class="lbl">วันเริ่มช่วง</label><input type="date" class="inp" value="${inst.start_date}" onchange="appState.procurement.installments[${idx}].start_date=this.value; appState.procurement.installments[${idx}].selected_dates=null; renderProcInstallments(); updateSummary()" /></div>
           <div><label class="lbl">วันสิ้นสุดช่วง</label><input type="date" class="inp" value="${inst.end_date}" onchange="appState.procurement.installments[${idx}].end_date=this.value; appState.procurement.installments[${idx}].selected_dates=null; renderProcInstallments(); updateSummary()" /></div>
-          <div><label class="lbl">เพิ่มวันที่อิสระ</label><input type="date" class="inp" onchange="addCustomInstDate(${idx}, this.value); this.value=''" /></div>
         </div>
 
         <div style="margin-bottom:12px">
@@ -798,7 +1053,6 @@ function renderProcInstallments() {
         </div>
 
         <div>
-          <div class="lbl">รายการอาหารประจำงวดที่ ${inst.no} (เลือกชอปปิ้งหรือพิมพ์แก้ไขได้รายวัน)</div>
           ${sel.map((iso, dIdx) => `
             <div class="menu-item-row">
               <div style="font-weight:600;color:var(--text-light)">${fmtShortDayBtn(iso)}</div>
@@ -1164,7 +1418,7 @@ async function fetchTemplateBase64(key) {
       return b64;
     }
   }
-  throw new Error(`ยังไม่ได้แนบแม่แบบ "${key}" ใน Google Drive กรุณาไปที่แท็บ "แม่แบบเอกสาร" เพื่อแนบไฟล์ .docx`);
+  throw new Error(`ยังไม่ได้แนบแม่แบบ "${key}" ใน Google Drive กรุณาไปที่ "ตั้งค่า" > "แม่แบบเอกสาร" เพื่อแนบไฟล์ .docx`);
 }
 
 async function renderDocxClientSide(key, ctx, photos) {
@@ -1268,6 +1522,173 @@ async function downloadDoc(kind) {
   }
 }
 
+/* ===== นำเข้าเอกสารจัดจ้าง (.docx) : เทียบกับแม่แบบ แล้วอ่านค่ากลับเข้าช่องกรอก ===== */
+function importNorm(s) {
+  return String(s).replace(/[๐-๙]/g, d => "๐๑๒๓๔๕๖๗๘๙".indexOf(d)).replace(/\u200b/g, "").replace(/\s+/g, " ").trim();
+}
+
+async function docxParagraphs(data, options) {
+  const zip = await JSZip.loadAsync(data, options);
+  const names = Object.keys(zip.files).filter(n => /^word\/(document|header\d*|footer\d*)\.xml$/.test(n)).sort();
+  const W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
+  const out = [];
+  for (const name of names) {
+    const xml = new DOMParser().parseFromString(await zip.file(name).async("string"), "application/xml");
+    for (const p of xml.getElementsByTagNameNS(W, "p")) {
+      let text = "";
+      for (const el of p.getElementsByTagNameNS(W, "*")) {
+        if (el.localName === "t") text += el.textContent;
+        else if (el.localName === "br" || (el.localName === "tab" && el.parentNode.localName === "r")) text += " ";
+      }
+      out.push(importNorm(text));
+    }
+  }
+  return out;
+}
+
+function compileTemplateLine(line) {
+  const parts = line.split(/\{\{\s*([a-zA-Z0-9_]+)\s*\}\}/);
+  const esc = t => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/ /g, "\\s*");
+  const vars = [];
+  let src = "^", literal = 0;
+  parts.forEach((part, i) => {
+    if (i % 2) { vars.push(part); src += "(.*?)"; }
+    else { src += esc(part); literal += part.replace(/\s/g, "").length; }
+  });
+  // ตัวแปรที่คั่นกันด้วยช่องว่างหรือไม่มีอะไรคั่น แยกค่าอย่างมั่นใจไม่ได้ จึงไม่นำค่ามาใช้
+  parts.forEach((part, i) => {
+    if (i % 2 === 0 && i > 0 && i < parts.length - 1 && !part.trim()) vars[i / 2 - 1] = vars[i / 2] = null;
+  });
+  return { re: new RegExp(src + "$"), vars, literal };
+}
+
+// จับคู่ย่อหน้าตามลำดับ เพื่อให้ยังอ่านได้แม้มีการเพิ่ม/ลบบรรทัดใน Word
+function extractByTemplate(tplLines, docLines) {
+  const tpl = tplLines.map(compileTemplateLine);
+  const n = tpl.length, m = docLines.length;
+  const score = (i, j) => {
+    const t = tpl[i];
+    if (!t.re.test(docLines[j])) return 0;
+    return t.literal ? 1 + t.literal : (t.vars.length ? 0.6 : 0.5);
+  };
+  const best = Array.from({ length: n + 1 }, () => new Float64Array(m + 1));
+  for (let i = n - 1; i >= 0; i--) {
+    for (let j = m - 1; j >= 0; j--) {
+      const s = score(i, j);
+      best[i][j] = Math.max(best[i + 1][j], best[i][j + 1], s ? s + best[i + 1][j + 1] : 0);
+    }
+  }
+  const votes = {};
+  let i = 0, j = 0, hit = 0;
+  while (i < n && j < m) {
+    const s = score(i, j);
+    if (s && best[i][j] === s + best[i + 1][j + 1]) {
+      const t = tpl[i];
+      if (t.literal) hit++;
+      const found = docLines[j].match(t.re);
+      t.vars.forEach((v, k) => {
+        const val = found[k + 1].trim();
+        if (!v || !val || /^[.…_\-– ]+$/.test(val)) return;
+        votes[v] = votes[v] || {};
+        votes[v][val] = (votes[v][val] || 0) + 1 + t.literal;
+      });
+      i++; j++;
+    } else if (best[i][j] === best[i + 1][j]) i++;
+    else j++;
+  }
+  const values = {};
+  for (const [v, c] of Object.entries(votes)) values[v] = Object.keys(c).reduce((a, b) => c[b] > c[a] ? b : a);
+  const anchored = tpl.filter(t => t.literal).length;
+  return { values, ratio: anchored ? hit / anchored : 0 };
+}
+
+function parseThaiDate(text) {
+  const match = importNorm(text || "").match(/(\d{1,2})\s*([ก-๙.]+?)\s*(?:พ\.ศ\.\s*)?(\d{4}|\d{2})(?!\d)/);
+  if (!match) return "";
+  let month = TH_MONTHS_FULL.indexOf(match[2]);
+  if (month < 1) month = TH_MONTHS_SHORT.indexOf(match[2]);
+  if (month < 1) return "";
+  let year = Number(match[3]);
+  if (year < 100) year += 2500;
+  if (year > 2400) year -= 543;
+  return `${year}-${String(month).padStart(2, "0")}-${String(match[1]).padStart(2, "0")}`;
+}
+
+function buildImport(values) {
+  const profile = {}, proc = {}, installments = [], warnings = [];
+  Object.keys(appState.profile).forEach(k => { if (values[k]) profile[k] = values[k]; });
+  ["semester", "academic_year", "budget_year", "memo_tor_appoint_no", "order_tor_no", "memo_tor_approve_no",
+   "memo_request_no", "order_committee_no", "memo_award_no", "po_no"].forEach(k => { if (values[k]) proc[k] = values[k]; });
+  ["doc_date_proc", "contract_start_date", "contract_end_date", "valid_until_date", "po_date"].forEach(k => {
+    const iso = parseThaiDate(values[k]);
+    if (iso) proc[k] = iso;
+  });
+  ["student_count", "price_per_meal"].forEach(k => {
+    const num = Number(String(values[k] || "").replace(/,/g, ""));
+    if (num > 0) proc[k] = num;
+  });
+
+  for (let no = 1; no <= 5; no++) {
+    const get = key => values[`inst${no}_${key}`] || "";
+    const menus = [];
+    for (let d = 1; d <= 12; d++) menus.push(get(`m${d}`));
+    while (menus.length && !menus[menus.length - 1]) menus.pop();
+    const range = (get("range_full") || get("range_short")).split(/\s*(?:–|—|-|ถึงวันที่|ถึง)\s*/);
+    const start = parseThaiDate(range[0]);
+    const end = parseThaiDate(range[1]) || parseThaiDate(get("due_date"));
+    const days = Number(get("days")) || menus.length;
+    if (!days) continue;
+    let dates = getAllDatesBetween(start, end).filter(iso => ![0, 6].includes(new Date(iso + "T12:00:00").getDay()));
+    if (!dates.length) { warnings.push(`งวดที่ ${no}: อ่านช่วงวันที่ไม่ได้ จึงไม่ได้นำเข้างวดนี้`); continue; }
+    if (dates.length !== days) {
+      warnings.push(`งวดที่ ${no}: เอกสารระบุ ${days} วัน แต่ช่วงวันที่มีวันจันทร์–ศุกร์ ${dates.length} วัน กรุณาตรวจวันหยุด`);
+      if (dates.length > days) dates = dates.slice(0, days);
+    }
+    if (menus.filter(Boolean).length < dates.length) warnings.push(`งวดที่ ${no}: อ่านเมนูได้ ${menus.filter(Boolean).length} จาก ${dates.length} วัน`);
+    installments.push({
+      no, start_date: dates[0], end_date: dates[dates.length - 1], days: dates.length,
+      selected_dates: dates, menus: dates.map((_, i) => menus[i] || "")
+    });
+  }
+  return { profile, proc, installments, warnings };
+}
+
+async function importProcurementDoc(input) {
+  const file = input.files && input.files[0];
+  input.value = "";
+  if (!file) return;
+  if (!file.name.toLowerCase().endsWith(".docx")) return alert("กรุณาเลือกไฟล์ .docx เท่านั้น");
+  showToast("กำลังอ่านเอกสาร...");
+  try {
+    const docLines = await docxParagraphs(await file.arrayBuffer());
+    const tplLines = await docxParagraphs(await fetchTemplateBase64("procurement"), { base64: true });
+    const { values, ratio } = extractByTemplate(tplLines, docLines);
+    const data = buildImport(values);
+    const count = Object.keys(data.profile).length + Object.keys(data.proc).length;
+    if (ratio < 0.4 || (!count && !data.installments.length)) {
+      return alert("เอกสารนี้ไม่ตรงกับแม่แบบจัดจ้างที่ใช้อยู่ จึงยังไม่ได้เปลี่ยนข้อมูลใด ๆ");
+    }
+    const message = [
+      `พบข้อมูลจาก "${file.name}"`,
+      `• ช่องข้อมูล ${count} ช่อง (รวมข้อมูลโรงเรียนและบุคลากร)`,
+      `• งวดงาน ${data.installments.length} งวด`,
+      ...data.installments.map(i => `   งวดที่ ${i.no}: ${i.days} วัน (${fmtThaiDate(i.start_date, true)} – ${fmtThaiDate(i.end_date, true)})`),
+      ...data.warnings.map(w => `⚠ ${w}`),
+      "",
+      "ต้องการกรอกข้อมูลนี้แทนของเดิมหรือไม่?"
+    ].join("\n");
+    if (!confirm(message)) return;
+    syncFromUI();
+    Object.assign(appState.profile, data.profile);
+    Object.assign(appState.procurement, data.proc);
+    if (data.installments.length) appState.procurement.installments = data.installments;
+    populateUI();
+    showToast("กรอกข้อมูลแล้ว ตรวจความถูกต้องแล้วกด “บันทึกข้อมูล”");
+  } catch (e) {
+    alert("นำเข้าไม่สำเร็จ: " + (e.message || e));
+  }
+}
+
 /* ===== คลังเอกสาร (Document Archive) ===== */
 function ensureArchive() {
   if (!Array.isArray(appState.archive)) appState.archive = [];
@@ -1356,10 +1777,12 @@ function renderArchive() {
 
 async function loadTemplates() {
   let list = TEMPLATE_META.map(m => ({ ...m, exists: !!templateB64Cache[m.key], size_kb: 0 }));
+  let online = false;
   try {
     const res = await fetch(`${getGsUrl()}?action=list_templates`);
     const data = await res.json();
     if (data && data.ok && Array.isArray(data.templates)) {
+      online = true;
       list = data.templates.map(t => {
         const meta = TEMPLATE_META.find(m => m.key === t.key) || {};
         return { ...meta, ...t };
@@ -1369,14 +1792,21 @@ async function loadTemplates() {
     if (IS_LOCAL_SERVER) {
       try {
         const res = await fetch("/api/templates");
-        if (res.ok) list = await res.json();
+        if (res.ok) { list = await res.json(); online = true; }
       } catch (e2) {}
     }
   }
 
+  if (!online) list = TEMPLATE_META.map(m => ({ ...m, exists: false, offline: true }));
+
   const allReady = list.length === 3 && list.every(t => t.exists);
   const dot = document.getElementById("tmpl-dot");
-  if (dot) dot.style.background = allReady ? "#12805c" : "#e5334f";
+  if (dot) {
+    const text = !online ? "เชื่อมต่อ Google Drive ไม่ได้" : allReady ? "แม่แบบครบ พร้อมใช้งาน" : "แม่แบบยังไม่ครบ (แนบได้ที่ ตั้งค่า)";
+    dot.className = "lamp " + (allReady ? "on" : "off");
+    dot.title = text;
+    dot.setAttribute("aria-label", text);
+  }
 
   document.getElementById("templates-list").innerHTML = list.map(t => `
     <div class="sub-box" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px">
@@ -1384,7 +1814,7 @@ async function loadTemplates() {
         <span style="width:9px;height:9px;border-radius:50%;background:${t.exists ? '#12805c' : '#e5334f'};flex-shrink:0"></span>
         <div>
           <div style="font-weight:700">${t.label}</div>
-          <div class="card-sub">${t.exists ? `${t.filename} • ${t.size_kb} KB` : 'ยังไม่ได้แนบไฟล์แม่แบบ'}</div>
+          <div class="card-sub">${t.exists ? `${t.filename} • ${t.size_kb} KB` : (t.offline ? 'เชื่อมต่อ Google Drive ไม่ได้ จึงตรวจสอบไฟล์ไม่ได้' : 'ยังไม่ได้แนบไฟล์แม่แบบ')}</div>
         </div>
       </div>
       <div style="display:flex;gap:6px;flex-wrap:wrap">
@@ -1423,21 +1853,34 @@ async function uploadTemplate(key, input) {
   reader.onload = async e => {
     const b64Full = e.target.result;
     const b64 = b64Full.split(",").pop();
-    templateB64Cache[key] = b64;
     showToast("กำลังบันทึกแม่แบบลง Google Drive...");
-    try {
-      await postToGs({ action: "upload_template", key, filename: file.name, content_base64: b64 });
-      if (IS_LOCAL_SERVER) {
-        fetch(`/api/templates/${key}/upload`, {
-          method: "POST", headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ filename: file.name, content_base64: b64Full })
-        }).catch(() => {});
-      }
-      setTimeout(() => loadTemplates(), 1200);
-      showToast("บันทึกแม่แบบลง Google Drive สำเร็จ");
-    } catch (err) {
-      alert("บันทึกไม่สำเร็จ: " + err.message);
+    if (IS_LOCAL_SERVER) {
+      fetch(`/api/templates/${key}/upload`, {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ filename: file.name, content_base64: b64Full })
+      }).catch(() => {});
     }
+    await postToGs({ action: "upload_template", key, filename: file.name, content_base64: b64 });
+    // อ่านกลับจาก Drive เพื่อยืนยันว่าบันทึกจริง (โหมด no-cors บอกไม่ได้ว่าสำเร็จหรือไม่)
+    let problem = "";
+    try {
+      const res = await fetch(`${getGsUrl()}?action=get_template&key=${key}&t=${Date.now()}`);
+      const data = await res.json();
+      if (!data || !data.ok || data.content_base64 !== b64) {
+        problem = (data && data.error) || "ไม่พบไฟล์ที่เพิ่งแนบใน Drive";
+      }
+    } catch (err) {
+      problem = "อ่านคำตอบจาก Apps Script ไม่ได้ (" + err.message + ")";
+    }
+    input.value = "";
+    if (problem) {
+      delete templateB64Cache[key];
+      alert("ยังบันทึกแม่แบบขึ้น Google Drive ไม่สำเร็จ\nสาเหตุ: " + problem);
+    } else {
+      templateB64Cache[key] = b64;
+      showToast("บันทึกแม่แบบลง Google Drive สำเร็จ (ตรวจสอบแล้ว)");
+    }
+    loadTemplates();
   };
   reader.readAsDataURL(file);
 }
