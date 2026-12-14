@@ -398,6 +398,7 @@
           <button type="button" role="tab" id="proc-tab-plan" aria-selected="false" onclick="switchProcTab('plan')">งวดงานและรายการอาหาร</button>
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button type="button" onclick="newProcurement()" title="เริ่มจัดจ้างใหม่ (เก็บฉบับปัจจุบันไว้ในคลังเอกสาร)" class="btn btn-outline"><svg class="ic"><use href="#i-plus"/></svg> จัดจ้าง</button>
             <label class="btn btn-outline" style="cursor:pointer" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.querySelector('input').click()}">
               <svg class="ic"><use href="#i-paperclip"/></svg> นำเข้า docx
               <input id="proc-import-file" type="file" accept=".docx" class="hidden" onchange="importProcurementDoc(this)" />
@@ -453,7 +454,7 @@
         <div id="proc-installments-container"></div>
       </div>
       <div class="save-bar">
-        <button type="button" onclick="saveState(true)" class="btn btn-primary" title="บันทึกข้อมูล" aria-label="บันทึกข้อมูล"><svg class="ic"><use href="#i-save"/></svg></button>
+        <button type="button" onclick="saveProcurement()" class="btn btn-primary" title="บันทึกข้อมูล" aria-label="บันทึกข้อมูล"><svg class="ic"><use href="#i-save"/></svg></button>
       </div>
     </section>
 
@@ -737,6 +738,13 @@ const FALLBACK_STATE = {
 
 let appState = null;
 let dailyPhotos = {};
+const photoSigs = {};
+function photoFileName(k) {
+  const proc = appState.procurement || {};
+  const po = proc.po_no ? `_ใบสั่งจ้าง${safeFn(proc.po_no)}` : "";
+  return `อาหาร_${proc.academic_year || "-"}${po}_งวด${appState.payment.installment_no}_วันที่${k}.jpg`;
+}
+function photoSig(d) { return String(d).length + ":" + String(d).slice(-48); }
 let shopMode = "payment";
 let shopTargetIdx = 0;
 let shopDayIdx = 0;
@@ -950,7 +958,7 @@ function addInstallment() {
   const list = appState.procurement.installments;
   const nextNo = list.length ? Math.max(...list.map(i => Number(i.no) || 0)) + 1 : 1;
   const last = list[list.length - 1];
-  let sIso = appState.procurement.contract_start_date || "2026-05-18";
+  let sIso = appState.procurement.contract_start_date || toLocalIso(new Date());
   if (last && last.end_date) {
     const d = new Date(last.end_date + "T12:00:00");
     d.setDate(d.getDate() + 3);
@@ -1270,6 +1278,9 @@ async function saveState(notify = false) {
   postToGs({ action: "save_state", state: appState });
   for (const [k, dataUrl] of Object.entries(dailyPhotos)) {
     if (!dataUrl) continue;
+    const fn = photoFileName(k), sig = photoSig(dataUrl);
+    if (photoSigs[fn] === sig) continue; // รูปเดิมที่ส่งไปแล้ว ไม่ต้องส่งซ้ำ
+    photoSigs[fn] = sig;
     const row = (appState.payment.daily_rows || [])[Number(k) - 1] || {};
     postToGs({
       action: "upload_photo",
@@ -1277,7 +1288,7 @@ async function saveState(notify = false) {
       installment_no: appState.payment.installment_no,
       day_index: k,
       date_str: row.date || "",
-      file_name: `อาหาร_งวด${appState.payment.installment_no}_วันที่${k}.jpg`,
+      file_name: photoFileName(k),
       content_base64: dataUrl
     });
   }
@@ -1510,8 +1521,8 @@ async function downloadDoc(kind) {
     const ac = procCtx.academic_year, sem = procCtx.semester, poSafe = safeFn(procCtx.po_no), instNo = payCtx.installment_no;
     const names = {
       procurement: `จัดจ้าง_ภาค${sem}_${ac}_ใบสั่งจ้าง_${poSafe}.docx`,
-      payment: `เบิกจ่าย_งวดที่${instNo}_${ac}.docx`,
-      menu_photos: `ส่งมอบ_งวดที่${instNo}_${ac}.docx`
+      payment: `เบิกจ่าย_ภาค${sem}_งวดที่${instNo}_${ac}${poSafe ? "_ใบสั่งจ้าง_" + poSafe : ""}.docx`,
+      menu_photos: `ส่งมอบ_ภาค${sem}_งวดที่${instNo}_${ac}${poSafe ? "_ใบสั่งจ้าง_" + poSafe : ""}.docx`
     };
 
     if (kind === "all_zip") {
@@ -1752,20 +1763,23 @@ function addArchiveEntry(kind, filename) {
     academic_year: appState.procurement.academic_year,
     snapshot: JSON.parse(JSON.stringify({ procurement: appState.procurement, payment: appState.payment }))
   });
-  if (list.length > 50) list.length = 50;
+  if (list.length > 30) list.length = 30;
   renderArchive();
   saveState(false);
 }
 function saveCurrentToArchive() {
   syncFromUI();
   const ac = appState.procurement.academic_year, instNo = appState.payment.installment_no;
-  addArchiveEntry("payment", `ชุดข้อมูล_งวดที่${instNo}_${ac}`);
+  addArchiveEntry("payment", `ชุดข้อมูล_ภาค${appState.procurement.semester || "-"}_งวดที่${instNo}_${ac}${appState.procurement.po_no ? "_ใบสั่งจ้าง_" + safeFn(appState.procurement.po_no) : ""}`);
   showToast("บันทึกชุดปัจจุบันเข้าคลังเอกสารแล้ว");
 }
 function editArchiveItem(id) {
   const item = ensureArchive().find(x => x.id === id);
   if (!item || !item.snapshot) return;
+  // เก็บงานจัดจ้างที่กำลังทำอยู่เข้าคลังก่อน (ถ้าไม่ใช่ฉบับเดียวกัน) กันข้อมูลหาย
+  if ((appState.procurement || {}).archive_id !== item.snapshot.procurement.archive_id || item.doc_type !== "procurement") archiveProcurement(true);
   appState.procurement = JSON.parse(JSON.stringify(item.snapshot.procurement));
+  if (item.doc_type === "procurement") appState.procurement.archive_id = item.id;
   appState.payment = JSON.parse(JSON.stringify(item.snapshot.payment));
   populateUI();
   switchTab(item.doc_type === "procurement" ? "procurement" : "payment");
@@ -1800,14 +1814,14 @@ function renderArchive() {
   if (!el) return;
   const list = ensureArchive();
   if (!list.length) {
-    el.innerHTML = `<div class="sub-box" style="text-align:center;color:var(--text-muted);padding:28px">ยังไม่มีประวัติเอกสารในคลัง — เมื่อดาวน์โหลด .docx หรือกดบันทึกเข้าคลัง ประวัติจะแสดงที่นี่</div>`;
+    el.innerHTML = `<div class="sub-box" style="text-align:center;color:var(--text-muted);padding:28px">ยังไม่มีประวัติเอกสารในคลัง — เมื่อบันทึกจัดจ้าง กด “+ จัดจ้าง” ดาวน์โหลด .docx หรือกดบันทึกเข้าคลัง ประวัติจะแสดงที่นี่</div>`;
     return;
   }
   el.innerHTML = list.map(item => `
     <div class="sub-box" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px">
       <div>
         <div style="font-weight:700;font-size:14px">${item.filename}</div>
-        <div class="card-sub">ประเภท: ${item.doc_label} • งวดที่ ${item.installment_no} ปี ${item.academic_year} • ${item.created_at}</div>
+        <div class="card-sub">${archiveSubline(item)}</div>
       </div>
       <div style="display:flex;gap:6px;flex-wrap:wrap">
         <button type="button" onclick="editArchiveItem('${item.id}')" class="btn btn-primary btn-sm"><svg class="ic"><use href="#i-edit"/></svg> แก้ไข</button>
@@ -1956,7 +1970,7 @@ async function syncToGoogleSheet() {
     const row = (appState.payment.daily_rows || [])[Number(k) - 1] || {};
     await fetch(url, {
       method: "POST", mode: "no-cors", headers: { "Content-Type": "text/plain" },
-      body: JSON.stringify({ action: "upload_photo", academic_year: appState.procurement.academic_year, installment_no: appState.payment.installment_no, day_index: k, date_str: row.date || "", file_name: `อาหาร_งวด${appState.payment.installment_no}_วันที่${k}.jpg`, content_base64: dataUrl })
+      body: JSON.stringify({ action: "upload_photo", academic_year: appState.procurement.academic_year, installment_no: appState.payment.installment_no, day_index: k, date_str: row.date || "", file_name: photoFileName(k), content_base64: dataUrl })
     });
   }
   showToast("ส่งข้อมูลและรูปภาพขึ้น Google Sheet / Drive เรียบร้อย");
@@ -1968,6 +1982,91 @@ async function loadFromGoogleSheet() {
   const data = await res.json();
   if (data.ok && data.state) { appState = data.state; populateUI(); saveState(false); showToast("ดึงข้อมูลจาก Google Sheet เรียบร้อย"); }
   else alert("ยังไม่มีข้อมูลใน Google Sheet นี้");
+}
+
+/* ===== จัดจ้างใหม่ / เก็บจัดจ้างเข้าคลัง ===== */
+function blankProcurement() {
+  return {
+    semester: "", academic_year: "", budget_year: "", student_count: "", price_per_meal: "", annual_budget: 0,
+    doc_date_proc: "", contract_start_date: "", contract_end_date: "", valid_until_date: "",
+    memo_tor_appoint_no: "", order_tor_no: "", memo_tor_approve_no: "", memo_request_no: "",
+    order_committee_no: "", memo_award_no: "", po_no: "", po_date: "",
+    installments: [{ no: 1, start_date: "", end_date: "", days: 0, selected_dates: [], menus: [] }]
+  };
+}
+function blankPayment() {
+  return {
+    installment_no: 1, delivery_no: "", memo_pay_no: "", receipt_no: "",
+    installment_date: "", start_date: "", end_date: "",
+    tax_rate_percent: (appState.payment && appState.payment.tax_rate_percent) ?? 1, daily_rows: []
+  };
+}
+function procurementHasData(p) {
+  p = p || {};
+  const keys = ["semester", "academic_year", "budget_year", "student_count", "price_per_meal", "doc_date_proc",
+    "contract_start_date", "contract_end_date", "valid_until_date", "memo_tor_appoint_no", "order_tor_no",
+    "memo_tor_approve_no", "memo_request_no", "order_committee_no", "memo_award_no", "po_no", "po_date"];
+  if (keys.some(k => { const v = String(p[k] ?? "").trim(); return v !== "" && v !== "0"; })) return true;
+  return (p.installments || []).some(i => (i.selected_dates && i.selected_dates.length) || i.start_date || (i.menus || []).some(m => m));
+}
+// เก็บ/อัปเดตจัดจ้างปัจจุบันในคลังเอกสาร (ฉบับเดียวกันจะอัปเดตทับรายการเดิม ไม่เกิดซ้ำ)
+function archiveProcurement(silent) {
+  syncFromUI();
+  const proc = appState.procurement;
+  if (!procurementHasData(proc)) return false;
+  const list = ensureArchive();
+  const sem = proc.semester || "-", ac = proc.academic_year || "-";
+  const filename = proc.po_no
+    ? `จัดจ้าง_ภาค${sem}_${ac}_ใบสั่งจ้าง_${safeFn(proc.po_no)}.docx`
+    : `จัดจ้าง_ร่าง_ภาค${sem}_${ac}`;
+  let item = proc.archive_id ? list.find(x => x.doc_type === "procurement" && x.id === proc.archive_id) : null;
+  if (!item) item = list.find(x => x.doc_type === "procurement" && x.filename === filename);
+  const now = new Date();
+  const ts = `${now.getDate()}/${now.getMonth() + 1}/${now.getFullYear() + 543} ${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+  if (!item) {
+    item = { id: String(Date.now()), doc_type: "procurement", doc_label: "จัดจ้าง" };
+  } else {
+    list.splice(list.indexOf(item), 1);
+  }
+  proc.archive_id = item.id;
+  Object.assign(item, {
+    created_at: ts, filename, installment_no: appState.payment.installment_no, academic_year: proc.academic_year,
+    snapshot: JSON.parse(JSON.stringify({ procurement: proc, payment: appState.payment }))
+  });
+  list.unshift(item);
+  if (list.length > 30) list.length = 30;
+  renderArchive();
+  if (!silent) showToast("บันทึกจัดจ้างเข้าคลังเอกสารแล้ว");
+  return true;
+}
+function saveProcurement() {
+  archiveProcurement(true);
+  saveState(true);
+}
+function newProcurement() {
+  syncFromUI();
+  const has = procurementHasData(appState.procurement);
+  const msg = has
+    ? "เริ่มจัดจ้างฉบับใหม่?\n\nจัดจ้างฉบับปัจจุบันจะถูกเก็บไว้ในเมนู “คลังเอกสาร” (เข้าไปแก้ไข คัดลอก หรือดาวน์โหลดใหม่ได้)\nแล้วหน้าจัดจ้างและหน้าเบิกจ่ายจะถูกล้างให้กรอกใหม่ (ข้อมูลโรงเรียน เจ้าหน้าที่ กรรมการ ผู้รับจ้าง คงเดิม)"
+    : "ล้างหน้าจัดจ้างให้ว่างเพื่อกรอกใหม่?";
+  if (!confirm(msg)) return;
+  archiveProcurement(true);
+  appState.procurement = blankProcurement();
+  appState.payment = blankPayment();
+  dailyPhotos = {};
+  populateUI();
+  switchTab("procurement");
+  switchProcTab("info");
+  saveState(false);
+  showToast(has ? "เก็บฉบับเดิมไว้ในคลังเอกสารแล้ว — เริ่มจัดจ้างใหม่ได้เลย" : "ล้างข้อมูลแล้ว");
+}
+function archiveSubline(item) {
+  const proc = (item.snapshot && item.snapshot.procurement) || {};
+  if (item.doc_type === "procurement") {
+    const n = (proc.installments || []).length;
+    return `ประเภท: ${item.doc_label} • ใบสั่งจ้าง ${proc.po_no || "-"} • ภาค ${proc.semester || "-"} ปี ${proc.academic_year || "-"} • ${n} งวด • ${item.created_at}`;
+  }
+  return `ประเภท: ${item.doc_label} • งวดที่ ${item.installment_no} ปี ${item.academic_year} • ${item.created_at}`;
 }
 
 init();
