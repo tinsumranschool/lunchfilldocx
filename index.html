@@ -1124,7 +1124,23 @@ function handlePhotoUpload(slot, input) {
   const file = input.files && input.files[0];
   if (!file) return;
   const reader = new FileReader();
-  reader.onload = e => { dailyPhotos[slot] = e.target.result; renderDailyRows(); showToast(`แนบรูปวันที่ ${slot} แล้ว`); };
+  reader.onload = e => {
+    const img = new Image();
+    img.onload = () => {
+      const maxDim = 800;
+      const scale = Math.min(1, maxDim / Math.max(img.width || 1, img.height || 1));
+      const w = Math.max(1, Math.round(img.width * scale));
+      const h = Math.max(1, Math.round(img.height * scale));
+      const canvas = document.createElement("canvas");
+      canvas.width = w; canvas.height = h;
+      canvas.getContext("2d").drawImage(img, 0, 0, w, h);
+      dailyPhotos[slot] = canvas.toDataURL("image/jpeg", 0.78);
+      renderDailyRows();
+      showToast(`แนบรูปวันที่ ${slot} แล้ว`);
+    };
+    img.onerror = () => { dailyPhotos[slot] = e.target.result; renderDailyRows(); showToast(`แนบรูปวันที่ ${slot} แล้ว`); };
+    img.src = e.target.result;
+  };
   reader.readAsDataURL(file);
 }
 
@@ -1393,8 +1409,21 @@ function xmlEsc(s) {
   return String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 }
 
-function makeDrawingXml(rId, idNum) {
-  const cx = 2088000, cy = 1512000; // 58mm x 42mm in EMUs
+function getPhotoEmuSize(dataUrl) {
+  return new Promise(resolve => {
+    const img = new Image();
+    img.onload = () => {
+      const maxW = 1620000, maxH = 1728000; // 4.5cm x 4.8cm max in EMUs (matches reference)
+      const w = img.naturalWidth || 3, h = img.naturalHeight || 4;
+      const scale = Math.min(maxW / w, maxH / h);
+      resolve([Math.round(w * scale), Math.round(h * scale)]);
+    };
+    img.onerror = () => resolve([1302385, 1736666]); // ~3.62cm x 4.82cm fallback
+    img.src = dataUrl;
+  });
+}
+
+function makeDrawingXml(rId, idNum, cx = 1302385, cy = 1736666) {
   return `</w:t><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"><wp:extent cx="${cx}" cy="${cy}"/><wp:docPr id="${idNum}" name="Photo${idNum}"/><a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:nvPicPr><pic:cNvPr id="${idNum}" name="Photo${idNum}.jpg"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="${rId}" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing><w:t>`;
 }
 
@@ -1444,7 +1473,8 @@ async function renderDocxClientSide(key, ctx, photos) {
       zip.file(`word/${mediaName}`, imgB64, { base64: true });
       const rId = `rIdUp${idxCounter++}`;
       relsXml = relsXml.replace("</Relationships>", `<Relationship Id="${rId}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="${mediaName}"/></Relationships>`);
-      photoRids[i] = makeDrawingXml(rId, idxCounter);
+      const [cx, cy] = await getPhotoEmuSize(dataUrl);
+      photoRids[i] = makeDrawingXml(rId, idxCounter, cx, cy);
     }
     zip.file("word/_rels/document.xml.rels", relsXml);
   }
@@ -1692,6 +1722,16 @@ async function importProcurementDoc(input) {
 /* ===== คลังเอกสาร (Document Archive) ===== */
 function ensureArchive() {
   if (!Array.isArray(appState.archive)) appState.archive = [];
+  const seen = new Set();
+  const deduped = [];
+  for (const item of appState.archive) {
+    if (!item) continue;
+    const key = `${item.doc_type || ""}::${item.filename || ""}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    deduped.push(item);
+  }
+  if (deduped.length !== appState.archive.length) appState.archive = deduped;
   return appState.archive;
 }
 function addArchiveEntry(kind, filename) {
@@ -1699,6 +1739,9 @@ function addArchiveEntry(kind, filename) {
   const now = new Date();
   const ts = `${now.getDate()}/${now.getMonth() + 1}/${now.getFullYear() + 543} ${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
   const labelMap = { procurement: "จัดจ้าง", payment: "เบิกจ่าย", menu_photos: "ส่งมอบ&รูปภาพ" };
+  for (let i = list.length - 1; i >= 0; i--) {
+    if (list[i].doc_type === kind && list[i].filename === filename) list.splice(i, 1);
+  }
   list.unshift({
     id: String(Date.now()),
     created_at: ts,
