@@ -490,6 +490,9 @@
             <button onclick="downloadDoc('procurement')" title="ดาวน์โหลดเอกสารจัดจ้าง (.docx)" class="btn btn-primary">
             <svg class="ic"><use href="#i-download"/></svg> จัดจ้าง
           </button>
+            <button type="button" onclick="saveAndGoToPayment()" title="บันทึกจัดจ้างแล้วไปหน้าเบิกจ่ายทันที" class="btn btn-soft">
+              บันทึก &amp; ไปเบิกจ่าย →
+            </button>
           </div>
       </div>
 
@@ -547,10 +550,16 @@
             <div class="card-title">ข้อมูลเบิกจ่ายและส่งมอบประจำงวด</div>
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
-            <button onclick="openDownloadModal('payment')" title="ดาวน์โหลดเอกสารเบิกจ่าย (.docx)" class="btn btn-primary">
+            <button type="button" onclick="nextInstallmentAuto()" title="บันทึกงวดนี้แล้วสร้างงวดถัดไปให้อัตโนมัติ" class="btn btn-soft">
+              <svg class="ic"><use href="#i-plus"/></svg> ทำงวดถัดไป (1 คลิก)
+            </button>
+            <button type="button" onclick="saveAndDownloadPaymentPair()" title="บันทึกและดาวน์โหลดเอกสารเบิกจ่าย + ส่งมอบ&รูปภาพ งวดนี้ทันที" class="btn btn-primary">
+              <svg class="ic"><use href="#i-download"/></svg> บันทึก &amp; โหลดคู่
+            </button>
+            <button onclick="openDownloadModal('payment')" title="เลือกงวดดาวน์โหลดเอกสารเบิกจ่าย (.docx)" class="btn btn-outline">
               <svg class="ic"><use href="#i-download"/></svg> เบิกจ่าย
             </button>
-            <button onclick="openDownloadModal('menu_photos')" title="ดาวน์โหลดเอกสารส่งมอบและรูปภาพ (.docx)" class="btn btn-outline">
+            <button onclick="openDownloadModal('menu_photos')" title="เลือกงวดดาวน์โหลดเอกสารส่งมอบและรูปภาพ (.docx)" class="btn btn-outline">
               <svg class="ic"><use href="#i-download"/></svg> ส่งมอบ&amp;รูปภาพ
             </button>
           </div>
@@ -1792,18 +1801,19 @@ async function renderDocxClientSide(key, ctx, photos) {
       if (!dataUrl) continue;
       const imgB64 = dataUrl.split(",").pop();
       const mediaName = `media/uploaded_p${i}.jpeg`;
-      zip.file(`word/${mediaName}`, imgB64, { base64: true });
+      zip.file(`word/${mediaName}`, imgB64, { base64: true, createFolders: false });
       const rId = `rIdUp${idxCounter++}`;
       relsXml = relsXml.replace("</Relationships>", `<Relationship Id="${rId}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="${mediaName}"/></Relationships>`);
       const [cx, cy] = await getPhotoEmuSize(dataUrl);
       photoRids[i] = makeDrawingXml(rId, idxCounter, cx, cy);
     }
-    zip.file("word/_rels/document.xml.rels", relsXml);
+    zip.file("word/_rels/document.xml.rels", relsXml, { createFolders: false });
   }
 
   for (const name of xmlFiles) {
-    let xml = await zip.file(name).async("string");
-    xml = xml.replace(/\{\{\s*([a-zA-Z0-9_]+)\s*\}\}/g, (_, varName) => {
+    const origXml = await zip.file(name).async("string");
+    if (!/\{\{/.test(origXml)) continue;
+    const xml = origXml.replace(/\{\{\s*([a-zA-Z0-9_]+)\s*\}\}/g, (_, varName) => {
       if (key === "menu_photos" && /^p([1-9]|10)$/.test(varName)) {
         const num = Number(varName.slice(1));
         return photoRids[num] || "";
@@ -1811,10 +1821,19 @@ async function renderDocxClientSide(key, ctx, photos) {
       const val = ctx[varName] ?? "";
       return xmlEsc(val).replace(/\n/g, "</w:t><w:br/><w:t>");
     });
-    zip.file(name, xml);
+    zip.file(name, xml, { createFolders: false });
   }
 
-  return await zip.generateAsync({ type: "blob", mimeType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document" });
+  for (const k of Object.keys(zip.files)) {
+    if (zip.files[k] && zip.files[k].dir) delete zip.files[k];
+  }
+
+  return await zip.generateAsync({
+    type: "blob",
+    mimeType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    compression: "DEFLATE",
+    compressionOptions: { level: 6 }
+  });
 }
 
 function triggerDownload(blob, filename) {
@@ -2638,6 +2657,7 @@ function renderArchiveGroup() {
       </div>
       <div class="arch-acts">
         <button type="button" onclick="editArchiveItem('${k}')" class="btn btn-primary btn-sm"><svg class="ic"><use href="#i-edit"/></svg> แก้ไข</button>
+        ${item.doc_type === "procurement" ? `<button type="button" onclick="quickNextFromArchive('${k}')" class="btn btn-soft btn-sm"><svg class="ic"><use href="#i-plus"/></svg> ทำงวดถัดไป</button>` : ""}
         ${item.doc_type === "procurement" ? `<button type="button" onclick="duplicateArchiveItem('${k}')" class="btn btn-outline btn-sm"><svg class="ic"><use href="#i-copy"/></svg> ใช้เป็นแบบ</button>` : ""}
         <button type="button" onclick="deleteArchiveItem('${k}')" class="btn btn-danger-soft btn-sm"><svg class="ic"><use href="#i-trash"/></svg> ลบ</button>
       </div>
@@ -2694,15 +2714,45 @@ async function deleteArchiveItem(enc) {
   const idx = list.findIndex(x => x.key === key);
   if (idx < 0) return;
   const item = list[idx];
-  if (!(await askTypedDelete(`ลบ “${item.filename}” ออกจากคลังเอกสาร\nระบบเก็บสำเนาสำรองไว้ใน Google Drive กู้คืนได้ด้วยปุ่ม “กู้คืนจาก Drive”`))) return;
-  const idx2 = list.findIndex(x => x.key === key);
-  if (idx2 < 0) return;
-  list.splice(idx2, 1);
-  driveArchiveDelete(item);
-  if ((appState.procurement || {}).archive_key === key) { delete appState.procurement.archive_key; delete appState.procurement.archive_po; }
+  const isProc = item.doc_type === "procurement";
+  const po = item.po_no || "";
+  const warnExtra = isProc
+    ? "\n(ระบบจะล้างข้อมูลจัดจ้าง รวมถึงส่งมอบและเบิกจ่ายที่ผูกกับเลขที่นี้บนหน้าเว็บทั้งหมดทุกเครื่อง)"
+    : "";
+  if (!(await askTypedDelete(`ลบ “${item.filename}” ออกจากคลังเอกสาร${warnExtra}\nระบบเก็บสำเนาสำรองไว้ใน Google Drive กู้คืนได้ด้วยปุ่ม “กู้คืนจาก Drive”`))) return;
+
+  // ลบออกจากคลังฝั่งหน้าเว็บ (ถ้าเป็นจัดจ้าง ให้ลบส่งมอบ&เบิกจ่ายที่ผูกกับเลขที่เดียวกันออกด้วย)
+  const removed = [];
+  for (let i = list.length - 1; i >= 0; i--) {
+    const x = list[i];
+    const matchProc = isProc && po && (x.po_no || "") === po;
+    const matchDraftPay = isProc && !po && x.doc_type === "payment" && !x.po_no &&
+      x.key === payArchiveKey((item.snapshot && item.snapshot.procurement) || {}, x.installment_no);
+    if (x.key === key || matchProc || matchDraftPay) {
+      removed.push(x);
+      list.splice(i, 1);
+    }
+  }
+  removed.forEach(x => driveArchiveDelete(x));
+
+  // ล้างช่องกรอก / ข้อมูลที่เปิดค้างอยู่บนหน้าเว็บในทุกเมนู (จัดจ้าง, ส่งมอบ, เบิกจ่าย)
+  const curProc = appState.procurement || {};
+  const curPay = appState.payment || {};
+  const isCurProc = curProc.archive_key === key || (po && (curProc.po_no || "") === po);
+  if (isProc && isCurProc) {
+    appState.procurement = blankProcurement();
+    appState.payment = blankPayment();
+    dailyPhotos = {};
+    populateUI();
+  } else if (!isProc && (curProc.po_no || "") === po && Number(curPay.installment_no) === Number(item.installment_no)) {
+    appState.payment = blankPayment();
+    dailyPhotos = {};
+    populateUI();
+  }
+
   renderArchive();
-  saveState(false);
-  showToast("ลบออกจากคลังแล้ว (ยังมีสำรองใน Google Drive)");
+  await saveState(false); // ซิงก์สถานะล่าสุดไป Google Sheet เพื่อให้ทุกเครื่องแสดงผลเหมือนกัน
+  showToast("ลบออกจากหน้าเว็บทุกเมนูและซิงก์ทุกเครื่องแล้ว (ยังมีสำรองใน Google Drive)");
 }
 
 /* ----- กู้คืนจาก Google Drive ----- */
@@ -2785,6 +2835,73 @@ function migrateArchive() {
     (async () => { for (const it of toSync) { driveArchiveUpsert(it, ""); await new Promise(r => setTimeout(r, 500)); } })();
     setTimeout(() => saveState(false), 0);
   }
+}
+
+/* ===== โหมดคลิกเดียว: บันทึก & ไปเบิกจ่าย / ทำงวดถัดไปอัตโนมัติ / โหลดคู่ ===== */
+function incrementDocNo(str) {
+  const s = String(str || "").trim();
+  if (!s) return "";
+  // กรณีเลขที่แบบ 1/2569 -> 2/2569
+  let m = s.match(/^(.*?)(\d+)(\/\d{4})$/);
+  if (m) {
+    const next = String(Number(m[2]) + 1).padStart(m[2].length, "0");
+    return m[1] + next + m[3];
+  }
+  // กรณีเลขลงท้ายด้วยตัวเลข เช่น 001 -> 002
+  m = s.match(/^(.*?)(\d+)$/);
+  if (m) {
+    const next = String(Number(m[2]) + 1).padStart(m[2].length, "0");
+    return m[1] + next;
+  }
+  return s;
+}
+
+function saveAndGoToPayment() {
+  saveProcurement();
+  switchTab("payment");
+  const insts = (appState.procurement && appState.procurement.installments) || [];
+  if (insts.length && !(appState.payment && appState.payment.daily_rows && appState.payment.daily_rows.length)) {
+    loadFromProcurementInstallment(Number(insts[0].no) || 1);
+  }
+  showToast("บันทึกจัดจ้างแล้ว — พร้อมกรอกเบิกจ่ายต่อได้เลย");
+}
+
+function nextInstallmentAuto() {
+  syncFromUI();
+  archivePayment(true);
+  const curNo = Number((appState.payment || {}).installment_no) || 1;
+  const nextNo = curNo + 1;
+  const prevPay = appState.payment || {};
+
+  appState.payment = blankPayment();
+  appState.payment.installment_no = nextNo;
+  appState.payment.delivery_no = incrementDocNo(prevPay.delivery_no);
+  appState.payment.memo_pay_no = incrementDocNo(prevPay.memo_pay_no);
+  appState.payment.receipt_no = incrementDocNo(prevPay.receipt_no);
+  appState.payment.tax_rate_percent = prevPay.tax_rate_percent ?? 1;
+  dailyPhotos = {};
+
+  populateUI();
+  const hasInst = ((appState.procurement && appState.procurement.installments) || []).some(i => Number(i.no) === nextNo);
+  if (hasInst) {
+    loadFromProcurementInstallment(nextNo);
+  } else {
+    showToast(`สร้างงวดที่ ${nextNo} แล้ว — เลือกวันเริ่ม-สิ้นสุดงวดแล้วกด "สร้างวัน" ได้เลย`);
+  }
+  saveState(false);
+}
+
+async function saveAndDownloadPaymentPair() {
+  saveAll();
+  await downloadDoc("payment");
+  await new Promise(r => setTimeout(r, 400));
+  await downloadDoc("menu_photos");
+}
+
+function quickNextFromArchive(enc) {
+  editArchiveItem(enc);
+  switchTab("payment");
+  nextInstallmentAuto();
 }
 
 /* ===== ยืนยันลบด้วยการพิมพ์ delete ===== */
