@@ -178,26 +178,58 @@
       box-shadow: 0 20px 45px rgba(15, 23, 42, 0.22);
     }
     /* ===== คลังเอกสาร: ตัวเลือกใบสั่งจ้างแบบล้อเลื่อน + กลุ่มกรอบสีน้ำตาล ===== */
-    .wheel-wrap { position: relative; max-width: 320px; margin: 4px auto 18px; }
+    .arch-layout { display: grid; grid-template-columns: 240px 1fr; gap: 28px; align-items: start; margin-top: 8px; }
+    @media (max-width: 760px) { .arch-layout { grid-template-columns: 1fr; gap: 18px; } }
+    .arch-side { position: sticky; top: 16px; background: #faf9f5; border: 1px solid var(--border); border-radius: 18px; padding: 14px 12px 12px; }
+    .arch-cap { text-align: center; font-size: 12px; color: var(--text-muted); letter-spacing: .04em; margin-bottom: 4px; }
+    .wheel-wrap { position: relative; }
     .wheel-band {
       position: absolute; left: 0; right: 0; top: 50%; height: 48px; transform: translateY(-50%);
-      background: var(--primary-soft); border-radius: 12px; pointer-events: none;
+      background: #fff; border: 1px solid var(--border); box-shadow: 0 1px 4px rgba(60,40,20,.06); border-radius: 12px; pointer-events: none;
     }
     .wheel {
-      position: relative; height: 144px; overflow-y: auto; scroll-snap-type: y mandatory; scrollbar-width: none;
-      -webkit-mask-image: linear-gradient(transparent, #000 32%, #000 68%, transparent);
-      mask-image: linear-gradient(transparent, #000 32%, #000 68%, transparent);
+      position: relative; height: 192px; overflow-y: auto; scroll-snap-type: y mandatory; scrollbar-width: none;
+      -webkit-mask-image: linear-gradient(transparent, #000 30%, #000 70%, transparent);
+      mask-image: linear-gradient(transparent, #000 30%, #000 70%, transparent);
     }
     .wheel::-webkit-scrollbar { display: none; }
-    .wheel-pad { height: 48px; }
+    .wheel-pad { height: 72px; }
     .wheel-item {
       height: 48px; line-height: 48px; text-align: center; scroll-snap-align: center; cursor: pointer;
-      font-size: 17px; color: var(--text-muted); transition: color .15s, font-size .15s;
+      font-size: 16px; color: var(--text-muted); transition: color .15s, font-size .15s;
       user-select: none; -webkit-user-select: none;
     }
-    .wheel-item.sel { color: var(--text-dark); font-weight: 700; font-size: 21px; }
-    .po-group { border: 2px solid var(--primary); border-radius: 16px; padding: 14px 14px 2px; background: #fff; }
-    .po-group .sub-box { background: #faf9f5; }
+    .wheel-item.sel { color: var(--primary-dark); font-weight: 700; font-size: 21px; }
+    .grp-head { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; margin: 2px 2px 14px; }
+    .grp-title { font-size: 22px; font-weight: 700; color: var(--text-dark); }
+    .grp-chip { font-size: 12px; font-weight: 600; color: var(--primary-dark); background: var(--primary-soft); padding: 3px 10px; border-radius: 999px; }
+    .po-group { display: flex; flex-direction: column; gap: 10px; border: 2px solid var(--primary); border-radius: 20px; padding: 14px; background: #fff; }
+    .arch-card { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; background: #faf9f5; border: 1px solid var(--border); border-radius: 14px; padding: 14px 16px; transition: box-shadow .15s, border-color .15s; }
+    .arch-card:hover { border-color: rgba(184,90,56,.4); box-shadow: 0 2px 10px rgba(60,40,20,.06); }
+    .arch-ic { width: 40px; height: 40px; border-radius: 12px; background: var(--primary-soft); color: var(--primary); display: grid; place-items: center; flex: none; }
+    .arch-ic .ic { width: 20px; height: 20px; }
+    .arch-info { flex: 1; min-width: 180px; }
+    .arch-acts { display: flex; gap: 6px; flex-wrap: wrap; margin-left: auto; }
+    #pin-overlay { position: fixed; inset: 0; z-index: 3000; background: #faf9f5; display: flex; align-items: center; justify-content: center; padding: 20px; }
+    #pin-overlay.hidden { display: none; }
+    .pin-card { width: 100%; max-width: 340px; text-align: center; }
+    .pin-logo { width: 56px; height: 56px; border-radius: 18px; background: var(--primary-soft); color: var(--primary); display: grid; place-items: center; margin: 0 auto 18px; }
+    .pin-logo svg { width: 26px; height: 26px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+    .pin-title { font-size: 20px; font-weight: 700; margin-bottom: 18px; color: var(--text-dark); }
+    .pin-input { width: 100%; text-align: center; font-size: 22px; letter-spacing: .3em; padding: 14px 12px; border-radius: 14px; border: 1px solid var(--border-strong); background: #fff; outline: none; font-family: inherit; }
+    .pin-input:focus { border-color: var(--primary); box-shadow: 0 0 0 3px var(--primary-soft); }
+    .pin-btn { width: 100%; margin-top: 12px; padding: 13px; border: 0; border-radius: 14px; background: var(--primary); color: #fff; font-size: 16px; font-weight: 600; cursor: pointer; font-family: inherit; }
+    .pin-btn:hover { background: var(--primary-dark); }
+    .pin-err { height: 20px; margin-top: 10px; font-size: 13px; color: var(--neg); }
+    @keyframes pin-shake { 0%,100% { transform: translateX(0); } 25% { transform: translateX(-8px); } 75% { transform: translateX(8px); } }
+    .pin-shake { animation: pin-shake .3s; }
+    .del-card { max-width: 420px; }
+    .del-msg { font-size: 14px; line-height: 1.6; color: var(--text-light); margin: 4px 0 14px; word-break: break-word; }
+    .del-input { width: 100%; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--border-strong); font-size: 16px; font-family: inherit; outline: none; }
+    .del-input:focus { border-color: var(--neg); box-shadow: 0 0 0 3px var(--neg-soft); }
+    .del-acts { display: flex; gap: 8px; justify-content: flex-end; margin-top: 14px; }
+    .btn-del-final { background: var(--neg); color: #fff; border: 0; }
+    .btn-del-final:disabled { opacity: .35; cursor: not-allowed; }
     pre.code-box {
       background: #14171c; color: #e7e9ee; padding: 14px; border-radius: 10px;
       font-size: 12px; overflow-x: auto; max-height: 300px; line-height: 1.5;
@@ -474,9 +506,6 @@
         </div>
         <div id="proc-installments-container"></div>
       </div>
-      <div class="save-bar">
-        <button type="button" onclick="saveProcurement()" class="btn btn-primary" title="บันทึกข้อมูล" aria-label="บันทึกข้อมูล"><svg class="ic"><use href="#i-save"/></svg></button>
-      </div>
     </section>
 
     <!-- TAB 2: เบิกจ่าย&รูปภาพ -->
@@ -538,9 +567,6 @@
           </div>
         </div>
         <div id="daily-rows-container"></div>
-      </div>
-      <div class="save-bar">
-        <button type="button" onclick="saveAll()" class="btn btn-primary" title="บันทึกข้อมูล" aria-label="บันทึกข้อมูล"><svg class="ic"><use href="#i-save"/></svg></button>
       </div>
     </section>
 
@@ -613,9 +639,6 @@
           <div><label class="lbl">ที่อยู่รวม (แบบย่อ)</label><input id="prof_vendor_address" type="text" class="inp" oninput="syncFromUI()" /></div>
         </div>
       </div>
-      <div class="save-bar">
-        <button type="button" onclick="saveState(true)" class="btn btn-primary" title="บันทึกข้อมูล" aria-label="บันทึกข้อมูล"><svg class="ic"><use href="#i-save"/></svg></button>
-      </div>
     </section>
 
     <!-- TAB 4: แม่แบบเอกสาร -->
@@ -631,6 +654,30 @@
       </div>
     </section>
   </main>
+
+  <!-- PIN -->
+  <div id="pin-overlay" class="hidden">
+    <form class="pin-card" onsubmit="return submitPin(event)" autocomplete="off">
+      <div class="pin-logo"><svg viewBox="0 0 24 24"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></div>
+      <div class="pin-title">ระบบอาหารกลางวัน</div>
+      <input id="pin-input" class="pin-input" type="password" placeholder="PIN" autocomplete="off" autocapitalize="off" spellcheck="false" />
+      <div id="pin-err" class="pin-err"></div>
+      <button type="submit" class="pin-btn">เข้าสู่ระบบ</button>
+    </form>
+  </div>
+
+  <!-- ยืนยันลบ: พิมพ์ delete -->
+  <div id="del-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card del-card">
+      <div class="card-title" style="color:var(--neg)">ยืนยันการลบ</div>
+      <div id="del-msg" class="del-msg"></div>
+      <input id="del-input" class="del-input" type="text" placeholder="พิมพ์ delete เพื่อยืนยัน" autocomplete="off" autocapitalize="off" spellcheck="false" />
+      <div class="del-acts">
+        <button type="button" id="del-cancel" class="btn btn-outline">ยกเลิก</button>
+        <button type="button" id="del-ok" class="btn btn-del-final" disabled>ลบ</button>
+      </div>
+    </div>
+  </div>
 
   <!-- Restore from Drive Modal -->
   <div id="archive-restore-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
@@ -816,6 +863,8 @@ async function init() {
   migrateArchive();
   populateUI();
   loadTemplates();
+  localRevTs = revTs(appState); lastSavedJson = stateJson();
+  appReady = true;
 }
 
 function showToast(msg) {
@@ -1134,7 +1183,33 @@ function removePaymentDayRow(idx) {
   renderDailyRows();
   updateSummary();
 }
+const photoTried = new Set();
+// เปิดหน้าเว็บใหม่/สลับงวด: ดึงรูปที่เคยอัปโหลดกลับมาจาก Google Drive
+function restorePhotos() {
+  if (!getGsUrl()) return;
+  const rows = appState.payment.daily_rows || [];
+  rows.forEach((r, idx) => {
+    const k = String(idx + 1);
+    const fn = photoFileName(k);
+    const rev = (appState.photo_rev || {})[fn];
+    if (dailyPhotos[k]) {
+      // รูปถูกเปลี่ยนจากเครื่องอื่น → โหลดใหม่
+      if (rev && photoSigs[fn] && photoSigs[fn] !== rev) { delete dailyPhotos[k]; photoTried.delete(fn); }
+      else return;
+    }
+    if (photoTried.has(fn)) return;
+    photoTried.add(fn);
+    gsGet("action=get_photo&file_name=" + encodeURIComponent(fn)).then(d => {
+      if (!d || !d.ok || !d.data_url) return;
+      if (photoFileName(k) !== fn || dailyPhotos[k]) return; // ผู้ใช้เปลี่ยนงวด/แนบรูปใหม่ไปแล้ว
+      dailyPhotos[k] = d.data_url;
+      photoSigs[fn] = rev || photoSig(d.data_url); // ไม่ต้องอัปโหลดซ้ำ
+      renderDailyRows();
+    }).catch(() => { photoTried.delete(fn); });
+  });
+}
 function renderDailyRows() {
+  setTimeout(restorePhotos, 0);
   const container = document.getElementById("daily-rows-container");
   const rows = appState.payment.daily_rows || [];
   container.innerHTML = rows.map((r, idx) => {
@@ -1179,9 +1254,9 @@ function handlePhotoUpload(slot, input) {
       canvas.getContext("2d").drawImage(img, 0, 0, w, h);
       dailyPhotos[slot] = canvas.toDataURL("image/jpeg", 0.78);
       renderDailyRows();
-      showToast(`แนบรูปวันที่ ${slot} แล้ว`);
+      showToast(`แนบรูปวันที่ ${slot} แล้ว`); scheduleAutoSave(300);
     };
-    img.onerror = () => { dailyPhotos[slot] = e.target.result; renderDailyRows(); showToast(`แนบรูปวันที่ ${slot} แล้ว`); };
+    img.onerror = () => { dailyPhotos[slot] = e.target.result; renderDailyRows(); showToast(`แนบรูปวันที่ ${slot} แล้ว`); scheduleAutoSave(300); };
     img.src = e.target.result;
   };
   reader.readAsDataURL(file);
@@ -1304,31 +1379,83 @@ function blobToBase64(blob) {
 }
 
 async function saveState(notify = false) {
+  clearTimeout(autoTimer); autoTimer = null;
   syncFromUI();
+  // ส่งรูปใหม่ (ตัวที่ยังไม่เคยส่ง) และจดเวอร์ชันรูปไว้ใน state ให้เครื่องอื่นรู้ว่าต้องโหลดใหม่
+  const uploads = [];
+  for (const [k, dataUrl] of Object.entries(dailyPhotos)) {
+    if (!dataUrl) continue;
+    const fn = photoFileName(k), sig = photoSig(dataUrl);
+    if (photoSigs[fn] === sig) continue; // รูปเดิมที่ส่งไปแล้ว ไม่ต้องส่งซ้ำ
+    photoSigs[fn] = sig;
+    (appState.photo_rev = appState.photo_rev || {})[fn] = sig;
+    const row = (appState.payment.daily_rows || [])[Number(k) - 1] || {};
+    uploads.push({
+      action: "upload_photo",
+      academic_year: appState.procurement.academic_year,
+      installment_no: appState.payment.installment_no,
+      day_index: k,
+      date_str: row.date || "",
+      file_name: fn,
+      content_base64: dataUrl
+    });
+  }
+  const ts = Date.now();
+  appState._rev = ts + "_" + DEVICE_ID; localRevTs = ts; lastSavedJson = stateJson();
   localStorage.setItem("school_lunch_state", JSON.stringify(appState));
   if (IS_LOCAL_SERVER) {
     fetch("/api/state", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(appState) }).catch(() => {});
   }
   // Auto-sync state + uploaded photos to Google Sheet & Drive
   postToGs({ action: "save_state", state: appState });
-  for (const [k, dataUrl] of Object.entries(dailyPhotos)) {
-    if (!dataUrl) continue;
-    const fn = photoFileName(k), sig = photoSig(dataUrl);
-    if (photoSigs[fn] === sig) continue; // รูปเดิมที่ส่งไปแล้ว ไม่ต้องส่งซ้ำ
-    photoSigs[fn] = sig;
-    const row = (appState.payment.daily_rows || [])[Number(k) - 1] || {};
-    postToGs({
-      action: "upload_photo",
-      academic_year: appState.procurement.academic_year,
-      installment_no: appState.payment.installment_no,
-      day_index: k,
-      date_str: row.date || "",
-      file_name: photoFileName(k),
-      content_base64: dataUrl
-    });
-  }
+  uploads.forEach(postToGs);
   if (notify) showToast("บันทึกข้อมูลและซิงค์ขึ้น Google Sheet แล้ว");
 }
+
+/* ===== บันทึกอัตโนมัติ + ซิงค์ข้ามเครื่อง ===== */
+const DEVICE_ID = (() => { try { let d = localStorage.getItem("device_id"); if (!d) { d = Math.random().toString(36).slice(2, 8); localStorage.setItem("device_id", d); } return d; } catch (e) { return "x" + Math.random().toString(36).slice(2, 6); } })();
+let localRevTs = 0, autoTimer = null, appReady = false, pollBusy = false;
+function revTs(st) { const r = st && st._rev; return r ? (Number(String(r).split("_")[0]) || 0) : 0; }
+let lastSavedJson = "";
+function stateJson() { const { _rev, ...rest } = appState || {}; return JSON.stringify(rest); }
+function hasPendingPhotos() { return Object.entries(dailyPhotos).some(([k, d]) => d && photoSigs[photoFileName(k)] !== photoSig(d)); }
+function scheduleAutoSave(ms = 1500) {
+  if (!appReady) return;
+  clearTimeout(autoTimer);
+  autoTimer = setTimeout(() => {
+    autoTimer = null;
+    syncFromUI();
+    if (stateJson() === lastSavedJson && !hasPendingPhotos()) return; // ไม่มีอะไรเปลี่ยน ไม่ต้องส่ง (กันทับข้อมูลจากเครื่องอื่น)
+    saveState(false);
+  }, ms);
+}
+function isTyping() {
+  const a = document.activeElement;
+  return !!a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && !["button", "file", "checkbox", "radio"].includes(a.type) && !a.closest("#pin-overlay,#del-modal");
+}
+async function pollRemote() {
+  if (!appReady || pollBusy || document.hidden || autoTimer || isTyping()) return;
+  const url = getGsUrl(); if (!url) return;
+  pollBusy = true;
+  try {
+    const res = await fetch(`${url}?action=load_state&_=${Date.now()}`);
+    const d = await res.json();
+    if (d && d.ok && d.state) {
+      const ts = revTs(d.state);
+      if (ts > localRevTs && !autoTimer && !isTyping()) {
+        appState = d.state; localRevTs = ts; lastSavedJson = stateJson();
+        localStorage.setItem("school_lunch_state", JSON.stringify(appState));
+        populateUI();
+        showToast("อัปเดตข้อมูลจากอุปกรณ์อื่นแล้ว");
+      }
+    }
+  } catch (e) {} finally { pollBusy = false; }
+}
+document.addEventListener("input", e => { if (!e.target.closest("#pin-overlay,#del-modal,#archive-restore-modal")) scheduleAutoSave(); }, true);
+document.addEventListener("change", e => { if (!e.target.closest("#pin-overlay,#del-modal,#archive-restore-modal")) scheduleAutoSave(800); }, true);
+document.addEventListener("click", e => { const b = e.target.closest("button"); if (b && !b.closest("#pin-overlay,#del-modal,#archive-restore-modal")) scheduleAutoSave(1800); }, true);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) pollRemote(); });
+setInterval(pollRemote, 4000);
 
 /* ===== Pure-JS Thai Utils & Client-Side DOCX Renderer (works on GitHub Pages!) ===== */
 const TH_DIGITS = ["ศูนย์", "หนึ่ง", "สอง", "สาม", "สี่", "ห้า", "หก", "เจ็ด", "แปด", "เก้า"];
@@ -2097,6 +2224,8 @@ function renderArchive() {
   }
   if (!groups.some(g => g.id === archiveSelPo)) archiveSelPo = groups[0].id;
   el.innerHTML = `
+    <div class="arch-layout">
+    <div class="arch-side">
     <div class="wheel-wrap">
       <div class="wheel-band"></div>
       <div class="wheel" id="po-wheel">
@@ -2105,7 +2234,9 @@ function renderArchive() {
         <div class="wheel-pad"></div>
       </div>
     </div>
-    <div id="archive-group"></div>`;
+    </div>
+    <div id="archive-group"></div>
+    </div>`;
   const wheel = document.getElementById("po-wheel");
   const idx = groups.findIndex(g => g.id === archiveSelPo);
   wheel.style.scrollSnapType = "none";
@@ -2139,12 +2270,13 @@ function renderArchiveGroup() {
   const card = item => {
     const k = encKey(item.key);
     return `
-    <div class="sub-box" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px">
-      <div>
-        <div style="font-weight:700;font-size:14px">${archiveTitle(item)}</div>
+    <div class="arch-card">
+      <div class="arch-ic"><svg class="ic"><use href="#${item.doc_type === "procurement" ? "i-doc" : "i-receipt"}"/></svg></div>
+      <div class="arch-info">
+        <div style="font-weight:700;font-size:15px">${archiveTitle(item)}</div>
         <div class="card-sub">${archiveSubline(item)}</div>
       </div>
-      <div style="display:flex;gap:6px;flex-wrap:wrap">
+      <div class="arch-acts">
         <button type="button" onclick="editArchiveItem('${k}')" class="btn btn-primary btn-sm"><svg class="ic"><use href="#i-edit"/></svg> แก้ไข</button>
         ${item.doc_type === "procurement" ? `<button type="button" onclick="duplicateArchiveItem('${k}')" class="btn btn-outline btn-sm"><svg class="ic"><use href="#i-copy"/></svg> ใช้เป็นแบบ</button>` : ""}
         <button type="button" onclick="deleteArchiveItem('${k}')" class="btn btn-danger-soft btn-sm"><svg class="ic"><use href="#i-trash"/></svg> ลบ</button>
@@ -2153,7 +2285,7 @@ function renderArchiveGroup() {
   };
   const procs = g.items.filter(x => x.doc_type === "procurement");
   const pays = g.items.filter(x => x.doc_type === "payment").sort((a, b) => Number(a.installment_no) - Number(b.installment_no));
-  box.innerHTML = `<div class="po-group">${[...procs, ...pays].map(card).join("")}</div>`;
+  box.innerHTML = `<div class="grp-head"><span class="grp-title">${g.label}</span>${pays.length ? `<span class="grp-chip">${pays.length} งวด</span>` : ""}</div><div class="po-group">${[...procs, ...pays].map(card).join("")}</div>`;
 }
 
 function editArchiveItem(enc) {
@@ -2196,14 +2328,16 @@ function duplicateArchiveItem(enc) {
   switchTab("procurement");
   showToast("โหลดเป็นฉบับร่างใหม่แล้ว — กรอกเลขที่ใบสั่งจ้างแล้วกดบันทึก");
 }
-function deleteArchiveItem(enc) {
+async function deleteArchiveItem(enc) {
   const key = decodeURIComponent(enc);
   const list = ensureArchive();
   const idx = list.findIndex(x => x.key === key);
   if (idx < 0) return;
   const item = list[idx];
-  if (!confirm(`แน่ใจหรือไม่ว่าจะลบ\n“${item.filename}”\nออกจากคลังเอกสาร?\n\nลบแล้วรายการจะหายไปจากคลังนี้ทันที\n(ระบบเก็บสำเนาสำรองไว้ใน Google Drive — ถ้าเผลอลบ กดปุ่ม “กู้คืนจาก Drive” เพื่อดึงกลับได้)`)) return;
-  list.splice(idx, 1);
+  if (!(await askTypedDelete(`ลบ “${item.filename}” ออกจากคลังเอกสาร\nระบบเก็บสำเนาสำรองไว้ใน Google Drive กู้คืนได้ด้วยปุ่ม “กู้คืนจาก Drive”`))) return;
+  const idx2 = list.findIndex(x => x.key === key);
+  if (idx2 < 0) return;
+  list.splice(idx2, 1);
   driveArchiveDelete(item);
   if ((appState.procurement || {}).archive_key === key) { delete appState.procurement.archive_key; delete appState.procurement.archive_po; }
   renderArchive();
@@ -2293,7 +2427,53 @@ function migrateArchive() {
   }
 }
 
-init();
+/* ===== ยืนยันลบด้วยการพิมพ์ delete ===== */
+function askTypedDelete(msg) {
+  return new Promise(resolve => {
+    const m = document.getElementById("del-modal"), inp = document.getElementById("del-input");
+    const ok = document.getElementById("del-ok"), cancel = document.getElementById("del-cancel");
+    document.getElementById("del-msg").innerText = msg;
+    inp.value = ""; ok.disabled = true; m.classList.remove("hidden"); setTimeout(() => inp.focus(), 50);
+    const done = v => { m.classList.add("hidden"); inp.oninput = null; inp.onkeydown = null; ok.onclick = null; cancel.onclick = null; m.onclick = null; resolve(v); };
+    inp.oninput = () => { ok.disabled = inp.value.trim().toLowerCase() !== "delete"; };
+    inp.onkeydown = e => { if (e.key === "Enter" && !ok.disabled) done(true); if (e.key === "Escape") done(false); };
+    ok.onclick = () => done(true); cancel.onclick = () => done(false);
+    m.onclick = e => { if (e.target === m) done(false); };
+  });
+}
+
+/* ===== PIN เข้าใช้งาน ===== */
+const PIN_SHA = "e6875407ce736ff7bc5f96db5e459717f923787e1d65548333f555a1f0339fab", PIN_FB = "1fq60zct9nn";
+function pinFallbackHash(str, seed = 0) { let h1 = 0xdeadbeef ^ seed, h2 = 0x41c6ce57 ^ seed; for (let i = 0, ch; i < str.length; i++) { ch = str.charCodeAt(i); h1 = Math.imul(h1 ^ ch, 2654435761); h2 = Math.imul(h2 ^ ch, 1597334677); } h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909); h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909); return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36); }
+async function pinMatches(v) {
+  const t = "lunch-pin:" + String(v).replace(/\s+/g, "").normalize("NFC");
+  if (window.crypto && crypto.subtle) {
+    const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t));
+    return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, "0")).join("") === PIN_SHA;
+  }
+  return pinFallbackHash(t) === PIN_FB;
+}
+async function submitPin(e) {
+  e.preventDefault();
+  const inp = document.getElementById("pin-input"), err = document.getElementById("pin-err");
+  if (await pinMatches(inp.value)) {
+    try { localStorage.setItem("pin_ok_until", String(Date.now() + 30 * 86400000)); } catch (x) {}
+    document.getElementById("pin-overlay").classList.add("hidden");
+    init();
+  } else {
+    err.textContent = "PIN ไม่ถูกต้อง"; inp.value = "";
+    const c = document.querySelector(".pin-card"); c.classList.remove("pin-shake"); void c.offsetWidth; c.classList.add("pin-shake");
+    inp.focus();
+  }
+  return false;
+}
+(function gate() {
+  let ok = false;
+  try { ok = Number(localStorage.getItem("pin_ok_until") || 0) > Date.now(); } catch (e) {}
+  if (ok) { init(); return; }
+  document.getElementById("pin-overlay").classList.remove("hidden");
+  setTimeout(() => document.getElementById("pin-input").focus(), 50);
+})();
 </script>
 </body>
 </html>
