@@ -217,6 +217,8 @@
     .pin-logo svg { width: 26px; height: 26px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
     .pin-title { font-size: 20px; font-weight: 700; margin-bottom: 18px; color: var(--text-dark); }
     .pin-input { width: 100%; text-align: center; font-size: 22px; letter-spacing: .3em; padding: 14px 12px; border-radius: 14px; border: 1px solid var(--border-strong); background: #fff; outline: none; font-family: inherit; }
+    .pin-input { -webkit-text-security: disc; text-security: disc; }
+    .pin-input:placeholder-shown { -webkit-text-security: none; }
     .pin-input:focus { border-color: var(--primary); box-shadow: 0 0 0 3px var(--primary-soft); }
     .pin-btn { width: 100%; margin-top: 12px; padding: 13px; border: 0; border-radius: 14px; background: var(--primary); color: #fff; font-size: 16px; font-weight: 600; cursor: pointer; font-family: inherit; }
     .pin-btn:hover { background: var(--primary-dark); }
@@ -660,7 +662,7 @@
     <form class="pin-card" onsubmit="return submitPin(event)" autocomplete="off">
       <div class="pin-logo"><svg viewBox="0 0 24 24"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></div>
       <div class="pin-title">ระบบอาหารกลางวัน</div>
-      <input id="pin-input" class="pin-input" type="password" placeholder="PIN" autocomplete="off" autocapitalize="off" spellcheck="false" />
+      <input id="pin-input" class="pin-input" type="text" name="lunch-pin-field" inputmode="text" placeholder="PIN" autocomplete="off" data-lpignore="true" data-1p-ignore autocapitalize="off" spellcheck="false" />
       <div id="pin-err" class="pin-err"></div>
       <button type="submit" class="pin-btn">เข้าสู่ระบบ</button>
     </form>
