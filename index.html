@@ -232,6 +232,19 @@
     .del-acts { display: flex; gap: 8px; justify-content: flex-end; margin-top: 14px; }
     .btn-del-final { background: var(--neg); color: #fff; border: 0; }
     .btn-del-final:disabled { opacity: .35; cursor: not-allowed; }
+    .dl-inst-list { display: flex; flex-direction: column; gap: 8px; max-height: 50vh; overflow-y: auto; margin: 12px 0; }
+    .dl-inst-item {
+      display: flex; align-items: center; gap: 12px; padding: 12px 14px;
+      background: #faf9f5; border: 1.5px solid var(--border); border-radius: 12px;
+      cursor: pointer; transition: border-color .15s, background .15s; user-select: none;
+    }
+    .dl-inst-item:hover { border-color: rgba(184, 90, 56, 0.45); }
+    .dl-inst-item.checked { background: var(--primary-soft); border-color: var(--primary); }
+    .dl-inst-item input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--primary); cursor: pointer; flex-shrink: 0; }
+    .dl-inst-meta { flex: 1; min-width: 0; }
+    .dl-inst-title { font-weight: 700; font-size: 14.5px; color: var(--text-dark); display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .dl-inst-sub { font-size: 12.5px; color: var(--text-muted); margin-top: 2px; }
+    .dl-inst-badge { font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: var(--primary); color: #fff; }
     #btn-logout { display: none; }
     @media (min-width: 761px) {
       #btn-logout { display: flex; align-items: center; gap: 10px; height: 40px; margin: -14px 0 -10px; padding: 0 10px; width: 100%; border: 0; border-radius: 10px; background: none; color: var(--text-light); cursor: pointer; flex-shrink: 0; opacity: 0; transition: opacity .15s, background .15s; }
@@ -534,11 +547,10 @@
             <div class="card-title">ข้อมูลเบิกจ่ายและส่งมอบประจำงวด</div>
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
-            <select id="dl_inst" class="inp" style="width:auto;padding:7px 12px" title="เลือกงวดที่จะดาวน์โหลด" aria-label="เลือกงวดที่จะดาวน์โหลด"></select>
-            <button onclick="downloadDoc('payment')" title="ดาวน์โหลดเอกสารเบิกจ่าย (.docx)" class="btn btn-primary">
+            <button onclick="openDownloadModal('payment')" title="ดาวน์โหลดเอกสารเบิกจ่าย (.docx)" class="btn btn-primary">
               <svg class="ic"><use href="#i-download"/></svg> เบิกจ่าย
             </button>
-            <button onclick="downloadDoc('menu_photos')" title="ดาวน์โหลดเอกสารส่งมอบและรูปภาพ (.docx)" class="btn btn-outline">
+            <button onclick="openDownloadModal('menu_photos')" title="ดาวน์โหลดเอกสารส่งมอบและรูปภาพ (.docx)" class="btn btn-outline">
               <svg class="ic"><use href="#i-download"/></svg> ส่งมอบ&amp;รูปภาพ
             </button>
           </div>
@@ -710,6 +722,33 @@
         <button type="button" onclick="closeArchiveRestore()" class="btn btn-outline btn-sm">ปิด</button>
       </div>
       <div id="archive-restore-list"></div>
+    </div>
+  </div>
+
+  <!-- เลือกงวดที่จะดาวน์โหลด (เบิกจ่าย / ส่งมอบ&รูปภาพ) -->
+  <div id="dl-inst-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="dl-inst-title" onkeydown="if(event.key==='Escape')closeDownloadModal()" onclick="if(event.target===this)closeDownloadModal()">
+    <div class="modal-card" style="max-width:480px">
+      <div class="card-header" style="margin-bottom:12px">
+        <div>
+          <div id="dl-inst-title" class="card-title">เลือกงวดที่ต้องการดาวน์โหลด</div>
+          <div id="dl-inst-sub" class="card-sub">ติ๊กเลือกงวดที่ต้องการปริ้น (เลือกหลายงวดจะรวมเป็นไฟล์ .docx เดียว)</div>
+        </div>
+        <button type="button" onclick="closeDownloadModal()" class="btn btn-outline btn-sm">ปิด</button>
+      </div>
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
+        <div style="display:flex;gap:6px">
+          <button type="button" onclick="toggleAllDownloadInst(true)" class="btn btn-soft btn-sm">เลือกทั้งหมด</button>
+          <button type="button" onclick="toggleAllDownloadInst(false)" class="btn btn-outline btn-sm">ล้างทั้งหมด</button>
+        </div>
+        <span id="dl-inst-count" class="card-sub" style="font-weight:600"></span>
+      </div>
+      <div id="dl-inst-list" class="dl-inst-list"></div>
+      <div style="padding-top:12px;border-top:1px solid var(--border);display:flex;justify-content:flex-end;gap:8px">
+        <button type="button" onclick="closeDownloadModal()" class="btn btn-outline">ยกเลิก</button>
+        <button type="button" id="dl-inst-confirm" onclick="confirmDownloadModal()" class="btn btn-primary">
+          <svg class="ic"><use href="#i-download"/></svg> <span id="dl-inst-btn-text">ดาวน์โหลด</span>
+        </button>
+      </div>
     </div>
   </div>
 
@@ -1472,9 +1511,9 @@ async function pollRemote() {
     }
   } catch (e) {} finally { pollBusy = false; }
 }
-document.addEventListener("input", e => { if (!e.target.closest("#pin-overlay,#del-modal,#archive-restore-modal")) scheduleAutoSave(); }, true);
-document.addEventListener("change", e => { if (!e.target.closest("#pin-overlay,#del-modal,#archive-restore-modal")) scheduleAutoSave(800); }, true);
-document.addEventListener("click", e => { const b = e.target.closest("button"); if (b && !b.closest("#pin-overlay,#del-modal,#archive-restore-modal")) scheduleAutoSave(1800); }, true);
+document.addEventListener("input", e => { if (!e.target.closest("#pin-overlay,#del-modal,#archive-restore-modal,#dl-inst-modal")) scheduleAutoSave(); }, true);
+document.addEventListener("change", e => { if (!e.target.closest("#pin-overlay,#del-modal,#archive-restore-modal,#dl-inst-modal")) scheduleAutoSave(800); }, true);
+document.addEventListener("click", e => { const b = e.target.closest("button"); if (b && !b.closest("#pin-overlay,#del-modal,#archive-restore-modal,#dl-inst-modal")) scheduleAutoSave(1800); }, true);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) pollRemote(); });
 setInterval(pollRemote, 4000);
 
@@ -1644,6 +1683,184 @@ async function fetchTemplateBase64(key) {
   throw new Error(`ยังไม่ได้แนบแม่แบบ "${key}" ใน Google Drive กรุณาไปที่ "ตั้งค่า" > "แม่แบบเอกสาร" เพื่อแนบไฟล์ .docx`);
 }
 
+async function renderMergedDocxClientSide(key, items) {
+  // items: Array<{ ctx, photos }>
+  if (items.length === 1) {
+    return await renderDocxClientSide(key, items[0].ctx, items[0].photos);
+  }
+  const b64 = await fetchTemplateBase64(key);
+  const zip = await JSZip.loadAsync(b64, { base64: true });
+  const xmlFiles = Object.keys(zip.files).filter(n => n.startsWith("word/") && n.endsWith(".xml"));
+
+  let relsXml = null;
+  let idxCounter = 900;
+  let docPrCounter = 10000;
+  if (key === "menu_photos") {
+    relsXml = await zip.file("word/_rels/document.xml.rels").async("string");
+    let ctXml = await zip.file("[Content_Types].xml").async("string");
+    if (!ctXml.includes('Extension="jpeg"')) {
+      ctXml = ctXml.replace("</Types>", '<Default Extension="jpeg" ContentType="image/jpeg"/></Types>');
+      zip.file("[Content_Types].xml", ctXml);
+    }
+  }
+
+  const docXmlOrig = await zip.file("word/document.xml").async("string");
+  const bodyMatch = docXmlOrig.match(/^([\s\S]*?<w:body(?:\s[^>]*)?>)([\s\S]*)(<\/w:body>[\s\S]*)$/);
+  if (!bodyMatch) {
+    throw new Error("รูปแบบไฟล์แม่แบบ .docx ไม่ถูกต้อง (ไม่พบ w:body)");
+  }
+  const [, docPrefix, bodyInner, docSuffix] = bodyMatch;
+  let bodyContent = bodyInner;
+  let sectPr = "";
+  const lastSectIdx = bodyInner.lastIndexOf("<w:sectPr");
+  if (lastSectIdx !== -1) {
+    const tail = bodyInner.slice(lastSectIdx);
+    if (/^<w:sectPr(?:\s[^>]*)?(?:\/>|>[\s\S]*<\/w:sectPr>)\s*$/.test(tail)) {
+      bodyContent = bodyInner.slice(0, lastSectIdx);
+      sectPr = tail;
+    }
+  }
+
+  const renderedBodies = [];
+  for (let itemIdx = 0; itemIdx < items.length; itemIdx++) {
+    const { ctx, photos } = items[itemIdx];
+    const photoRids = {};
+    if (key === "menu_photos" && photos) {
+      for (let i = 1; i <= 10; i++) {
+        const dataUrl = photos[String(i)];
+        if (!dataUrl) continue;
+        const imgB64 = dataUrl.split(",").pop();
+        const mediaName = `media/uploaded_m${itemIdx}_p${i}.jpeg`;
+        zip.file(`word/${mediaName}`, imgB64, { base64: true });
+        const rId = `rIdUp${idxCounter++}`;
+        relsXml = relsXml.replace("</Relationships>", `<Relationship Id="${rId}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="${mediaName}"/></Relationships>`);
+        const [cx, cy] = await getPhotoEmuSize(dataUrl);
+        photoRids[i] = makeDrawingXml(rId, idxCounter, cx, cy);
+      }
+    }
+    let partXml = bodyContent.replace(/\{\{\s*([a-zA-Z0-9_]+)\s*\}\}/g, (_, varName) => {
+      if (key === "menu_photos" && /^p([1-9]|10)$/.test(varName)) {
+        const num = Number(varName.slice(1));
+        return photoRids[num] || "";
+      }
+      const val = ctx[varName] ?? "";
+      return xmlEsc(val).replace(/\n/g, "</w:t><w:br/><w:t>");
+    });
+    partXml = partXml.replace(/<wp:docPr\b([^>]*?)\bid="(\d+)"/g, (_, attrs) => `<wp:docPr${attrs} id="${docPrCounter++}"`);
+    renderedBodies.push(partXml);
+  }
+
+  if (key === "menu_photos" && relsXml !== null) {
+    zip.file("word/_rels/document.xml.rels", relsXml);
+  }
+
+  const pageBreak = '<w:p><w:r><w:br w:type="page"/></w:r></w:p>';
+  zip.file("word/document.xml", docPrefix + renderedBodies.join(pageBreak) + sectPr + docSuffix);
+
+  const firstCtx = items[0].ctx;
+  for (const name of xmlFiles) {
+    if (name === "word/document.xml") continue;
+    let xml = await zip.file(name).async("string");
+    xml = xml.replace(/\{\{\s*([a-zA-Z0-9_]+)\s*\}\}/g, (_, varName) => {
+      if (key === "menu_photos" && /^p([1-9]|10)$/.test(varName)) return "";
+      const val = firstCtx[varName] ?? "";
+      return xmlEsc(val).replace(/\n/g, "</w:t><w:br/><w:t>");
+    });
+    zip.file(name, xml);
+  }
+
+  return await zip.generateAsync({ type: "blob", mimeType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document" });
+}
+
+function formatInstRange(instList) {
+  if (!instList || !instList.length) return "";
+  const sorted = [...instList].map(Number).sort((a, b) => a - b);
+  const ranges = [];
+  let start = sorted[0], end = sorted[0];
+  for (let i = 1; i < sorted.length; i++) {
+    if (sorted[i] === end + 1) end = sorted[i];
+    else { ranges.push(start === end ? `${start}` : `${start}-${end}`); start = end = sorted[i]; }
+  }
+  ranges.push(start === end ? `${start}` : `${start}-${end}`);
+  return ranges.join(", ");
+}
+
+function buildCombinedPaymentCtx(payItems, instList) {
+  if (payItems.length === 1) return buildPaymentCtx(payItems[0]);
+  const prof = appState.profile, proc = appState.procurement;
+  const students = Number(proc.student_count) || 0, price = Number(proc.price_per_meal) || 0;
+  const allRows = [];
+  payItems.forEach(p => {
+    (p.daily_rows || []).forEach(r => allRows.push(r));
+  });
+  const days = allRows.length;
+  const amt = students * price * days;
+  const firstPay = payItems[0] || {};
+  const lastPay = payItems[payItems.length - 1] || {};
+  const taxRate = Number(lastPay.tax_rate_percent ?? firstPay.tax_rate_percent ?? 0) || 0;
+  const tax = Math.round(amt * (taxRate / 100) * 100) / 100;
+  const net = Math.round((amt - tax) * 100) / 100;
+  const annual = Number(proc.annual_budget) || (amt * 10);
+  const pickLast = key => {
+    for (let i = payItems.length - 1; i >= 0; i--) {
+      if (payItems[i] && payItems[i][key]) return payItems[i][key];
+    }
+    return "";
+  };
+  const instDate = pickLast("installment_date");
+  const [dd, dm, dy] = splitThaiDateParts(instDate);
+  const startDate = firstPay.start_date || (allRows[0] && allRows[0].date) || "";
+  const endDate = lastPay.end_date || (allRows[allRows.length - 1] && allRows[allRows.length - 1].date) || "";
+
+  const ctx = {
+    ...prof,
+    semester: proc.semester, academic_year: proc.academic_year, budget_year: proc.budget_year,
+    po_no: proc.po_no, po_date: fmtThaiDate(proc.po_date),
+    student_count: students, price_per_meal: price, daily_total_fmt: fmtInt(students * price),
+    installment_no: formatInstRange(instList),
+    delivery_no: pickLast("delivery_no"),
+    memo_pay_no: pickLast("memo_pay_no"),
+    receipt_no: pickLast("receipt_no"),
+    installment_date: fmtThaiDate(instDate),
+    installment_day: dd, installment_month: dm, installment_year: dy,
+    installment_range_short: (startDate && endDate) ? `${fmtThaiDate(startDate, true)} ถึงวันที่ ${fmtThaiDate(endDate, true)}` : "",
+    installment_days: days,
+    installment_amount_fmt: fmtInt(amt), installment_amount_thai: bahtText(amt),
+    withholding_tax_fmt: fmtDec(tax), net_pay_fmt: fmtDec(net), net_pay_thai: bahtText(net),
+    annual_budget_fmt: fmtInt(annual), annual_budget_thai: bahtText(annual)
+  };
+  const maxIdx = Math.max(10, allRows.length);
+  for (let idx = 1; idx <= maxIdx; idx++) {
+    const r = allRows[idx - 1] || { date: "", menu: "" };
+    ctx[`d${idx}_date_short`] = fmtThaiDate(r.date, true);
+    ctx[`d${idx}_date_full`] = fmtThaiDate(r.date, false);
+    ctx[`d${idx}_menu_inline`] = r.menu || "";
+    ctx[`d${idx}_menu_lines`] = menuToLines(r.menu || "");
+  }
+  ctx._total_rows = allRows.length;
+  return ctx;
+}
+
+function expandPaymentTableRows(xml, totalRows) {
+  if (!totalRows || totalRows <= 10) return xml;
+  const markerIdx = xml.indexOf("d10_date_short");
+  if (markerIdx === -1) return xml;
+  const trStart = Math.max(xml.lastIndexOf("<w:tr>", markerIdx), xml.lastIndexOf("<w:tr ", markerIdx));
+  const trEndTag = xml.indexOf("</w:tr>", markerIdx);
+  if (trStart === -1 || trEndTag === -1) return xml;
+  const trEnd = trEndTag + "</w:tr>".length;
+  const rowTpl = xml.slice(trStart, trEnd);
+  let extraRows = "";
+  for (let k = 11; k <= totalRows; k++) {
+    extraRows += rowTpl
+      .replace(/d10_date_short/g, `d${k}_date_short`)
+      .replace(/d10_date_full/g, `d${k}_date_full`)
+      .replace(/d10_menu_inline/g, `d${k}_menu_inline`)
+      .replace(/d10_menu_lines/g, `d${k}_menu_lines`);
+  }
+  return xml.slice(0, trEnd) + extraRows + xml.slice(trEnd);
+}
+
 async function renderDocxClientSide(key, ctx, photos) {
   const b64 = await fetchTemplateBase64(key);
   const zip = await JSZip.loadAsync(b64, { base64: true });
@@ -1675,6 +1892,9 @@ async function renderDocxClientSide(key, ctx, photos) {
 
   for (const name of xmlFiles) {
     let xml = await zip.file(name).async("string");
+    if (key === "payment" && name === "word/document.xml" && ctx._total_rows > 10) {
+      xml = expandPaymentTableRows(xml, ctx._total_rows);
+    }
     xml = xml.replace(/\{\{\s*([a-zA-Z0-9_]+)\s*\}\}/g, (_, varName) => {
       if (key === "menu_photos" && /^p([1-9]|10)$/.test(varName)) {
         const num = Number(varName.slice(1));
@@ -1737,14 +1957,8 @@ function dlInstOptions() {
   if (po) ensureArchive().forEach(x => { if (x.doc_type === "payment" && (x.po_no || "") === po) set.add(Number(x.installment_no)); });
   return { cur, list: [...set].filter(n => n > 0).sort((a, b) => a - b) };
 }
-function refreshDlInst(reset) {
-  const sel = document.getElementById("dl_inst"); if (!sel) return;
-  const { cur, list } = dlInstOptions();
-  const prev = reset ? cur : (Number(sel.value) || cur);
-  sel.innerHTML = list.map(n => `<option value="${n}">งวดที่ ${n}</option>`).join("");
-  sel.value = String(list.includes(prev) ? prev : cur);
-}
-document.addEventListener("input", e => { if (e.target && e.target.id === "pay_installment_no") { appState.payment.installment_no = Number(e.target.value) || 1; refreshDlInst(true); } });
+function refreshDlInst() {}
+document.addEventListener("input", e => { if (e.target && e.target.id === "pay_installment_no") { appState.payment.installment_no = Number(e.target.value) || 1; } });
 // ดึงรูปของงวดที่ไม่ได้เปิดอยู่จาก Google Drive
 async function fetchPhotosFor(instNo, count) {
   const out = {};
@@ -1757,21 +1971,158 @@ async function fetchPhotosFor(instNo, count) {
   return out;
 }
 
+let dlModalKind = "payment";
+let dlModalSelected = new Set();
+
+function getInstallmentPayData(instNo) {
+  const curInst = Number(appState.payment.installment_no) || 1;
+  if (instNo === curInst) return { pay: appState.payment, isCurrent: true };
+  const it = ensureArchive().find(x => x.key === payArchiveKey(appState.procurement, instNo));
+  return { pay: (it && it.snapshot && it.snapshot.payment) || null, isCurrent: false };
+}
+
+function openDownloadModal(kind) {
+  syncFromUI();
+  dlModalKind = kind;
+  const { cur, list } = dlInstOptions();
+  dlModalSelected = new Set([cur]);
+  const titleMap = {
+    payment: "เลือกงวดที่ต้องการดาวน์โหลด — เบิกจ่าย",
+    menu_photos: "เลือกงวดที่ต้องการดาวน์โหลด — ส่งมอบ&รูปภาพ"
+  };
+  document.getElementById("dl-inst-title").textContent = titleMap[kind] || "เลือกงวดที่ต้องการดาวน์โหลด";
+  renderDownloadInstList(list, cur);
+  document.getElementById("dl-inst-modal").classList.remove("hidden");
+}
+
+function closeDownloadModal() {
+  document.getElementById("dl-inst-modal").classList.add("hidden");
+}
+
+function renderDownloadInstList(listOpt, curOpt) {
+  const { cur, list } = listOpt ? { cur: curOpt, list: listOpt } : dlInstOptions();
+  const container = document.getElementById("dl-inst-list");
+  container.innerHTML = list.map(n => {
+    const checked = dlModalSelected.has(n);
+    const { pay, isCurrent } = getInstallmentPayData(n);
+    const days = pay ? (pay.daily_rows || []).length : 0;
+    const range = (pay && pay.start_date && pay.end_date)
+      ? `${fmtThaiDate(pay.start_date, true)} – ${fmtThaiDate(pay.end_date, true)}`
+      : (pay && pay.installment_date ? fmtThaiDate(pay.installment_date, true) : "");
+    const subParts = [];
+    if (days) subParts.push(`${days} วัน`);
+    if (range) subParts.push(range);
+    if (pay && pay.delivery_no) subParts.push(`ส่งมอบเลขที่ ${pay.delivery_no}`);
+    const sub = subParts.join(" • ") || "ยังไม่มีข้อมูลรายวัน";
+    return `
+      <label class="dl-inst-item ${checked ? "checked" : ""}">
+        <input type="checkbox" ${checked ? "checked" : ""} onchange="toggleDownloadInst(${n}, this.checked)" />
+        <div class="dl-inst-meta">
+          <div class="dl-inst-title">
+            <span>งวดที่ ${n}</span>
+            ${isCurrent ? `<span class="dl-inst-badge">กำลังเปิดอยู่</span>` : ""}
+          </div>
+          <div class="dl-inst-sub">${sub}</div>
+        </div>
+      </label>
+    `;
+  }).join("");
+  updateDownloadModalFooter();
+}
+
+function toggleDownloadInst(instNo, checked) {
+  if (checked) dlModalSelected.add(instNo);
+  else dlModalSelected.delete(instNo);
+  renderDownloadInstList();
+}
+
+function toggleAllDownloadInst(selectAll) {
+  const { list } = dlInstOptions();
+  dlModalSelected = selectAll ? new Set(list) : new Set();
+  renderDownloadInstList(list, Number(appState.payment.installment_no) || 1);
+}
+
+function updateDownloadModalFooter() {
+  const count = dlModalSelected.size;
+  const countEl = document.getElementById("dl-inst-count");
+  const btn = document.getElementById("dl-inst-confirm");
+  const btnText = document.getElementById("dl-inst-btn-text");
+  if (countEl) countEl.textContent = `เลือกแล้ว ${count} งวด`;
+  if (btn) btn.disabled = count === 0;
+  if (btnText) {
+    if (count === 0) btnText.textContent = "เลือกอย่างน้อย 1 งวด";
+    else if (count === 1) btnText.textContent = "ดาวน์โหลด (.docx)";
+    else btnText.textContent = `ดาวน์โหลดรวม ${count} งวด (.docx)`;
+  }
+}
+
+async function confirmDownloadModal() {
+  const instList = [...dlModalSelected].sort((a, b) => a - b);
+  if (!instList.length) return;
+  const kind = dlModalKind;
+  closeDownloadModal();
+  await downloadMultipleInstallments(kind, instList);
+}
+
+async function resolveInstallmentData(kind, wantInst) {
+  const curInst = Number(appState.payment.installment_no) || 1;
+  const other = wantInst !== curInst;
+  let pay = appState.payment, photos = dailyPhotos;
+  if (other) {
+    const it = ensureArchive().find(x => x.key === payArchiveKey(appState.procurement, wantInst));
+    if (!it || !it.snapshot || !it.snapshot.payment) throw new Error(`ไม่พบข้อมูลเบิกจ่ายงวดที่ ${wantInst} ในคลังเอกสาร`);
+    pay = it.snapshot.payment;
+    if (kind !== "payment") {
+      showToast(`กำลังดึงรูปงวดที่ ${wantInst} จาก Google Drive...`);
+      photos = await fetchPhotosFor(wantInst, (pay.daily_rows || []).length);
+    }
+  }
+  return { pay, ctx: buildPaymentCtx(pay), photos: kind === "menu_photos" ? photos : null, other };
+}
+
+async function downloadMultipleInstallments(kind, instList) {
+  syncFromUI();
+  showToast(instList.length > 1 ? `กำลังรวมเอกสาร ${instList.length} งวดเป็นไฟล์เดียว...` : "กำลังสร้างไฟล์เอกสาร...");
+  try {
+    const procCtx = buildProcurementCtx();
+    const resolved = [];
+    let hasCurrent = false;
+    for (const wantInst of instList) {
+      const item = await resolveInstallmentData(kind, wantInst);
+      resolved.push(item);
+      if (!item.other) hasCurrent = true;
+    }
+
+    let blob;
+    if (kind === "payment") {
+      const combinedCtx = buildCombinedPaymentCtx(resolved.map(r => r.pay), instList);
+      blob = await renderDocxClientSide("payment", combinedCtx, null);
+    } else {
+      blob = await renderMergedDocxClientSide(kind, resolved.map(r => ({ ctx: r.ctx, photos: r.photos })));
+    }
+
+    const ac = procCtx.academic_year, sem = procCtx.semester, poSafe = safeFn(procCtx.po_no);
+    const prefix = kind === "payment" ? "เบิกจ่าย" : "ส่งมอบ";
+    const instTag = instList.join(",");
+    const filename = `${prefix}_ภาค${sem}_งวดที่${instTag}_${ac}${poSafe ? "_ใบสั่งจ้าง_" + poSafe : ""}.docx`;
+
+    triggerDownload(blob, filename);
+    if (hasCurrent) archivePayment(true);
+    uploadDocToDrive(kind, blob, filename, instTag);
+    showToast(`ดาวน์โหลด ${filename} แล้ว`);
+  } catch (e) {
+    alert(e.message || "เกิดข้อผิดพลาดในการสร้างเอกสาร");
+  }
+}
+
 async function downloadDoc(kind) {
   syncFromUI();
   showToast("กำลังสร้างไฟล์เอกสาร...");
   try {
     const curInst = Number(appState.payment.installment_no) || 1;
-    const dl = document.getElementById("dl_inst");
-    const wantInst = (kind !== "procurement" && dl && Number(dl.value)) || curInst;
-    const other = wantInst !== curInst;
+    const wantInst = curInst;
+    const other = false;
     let pay = appState.payment, photos = dailyPhotos;
-    if (other) {
-      const it = ensureArchive().find(x => x.key === payArchiveKey(appState.procurement, wantInst));
-      if (!it || !it.snapshot || !it.snapshot.payment) throw new Error(`ไม่พบข้อมูลเบิกจ่ายงวดที่ ${wantInst} ในคลังเอกสาร`);
-      pay = it.snapshot.payment;
-      if (kind !== "payment") { showToast("กำลังดึงรูปจาก Google Drive..."); photos = await fetchPhotosFor(wantInst, (pay.daily_rows || []).length); }
-    }
     const procCtx = buildProcurementCtx();
     const payCtx = buildPaymentCtx(pay);
     const ac = procCtx.academic_year, sem = procCtx.semester, poSafe = safeFn(procCtx.po_no), instNo = payCtx.installment_no;
@@ -1794,8 +2145,8 @@ async function downloadDoc(kind) {
       triggerDownload(zBlob, zName);
       if (!other) { archiveProcurement(true); archivePayment(true); }
       uploadDocToDrive("procurement", b1, names.procurement);
-      uploadDocToDrive("payment", b2, names.payment);
-      uploadDocToDrive("menu_photos", b3, names.menu_photos);
+      uploadDocToDrive("payment", b2, names.payment, instNo);
+      uploadDocToDrive("menu_photos", b3, names.menu_photos, instNo);
       showToast(`ดาวน์โหลด ${zName} สำเร็จ`);
       return;
     }
@@ -1807,7 +2158,7 @@ async function downloadDoc(kind) {
 
     // Record in คลังเอกสาร (Archive) & sync to Google Sheet/Drive
     if (!other) { if (kind === "procurement") archiveProcurement(true); else archivePayment(true); }
-    uploadDocToDrive(kind, blob, filename);
+    uploadDocToDrive(kind, blob, filename, kind === "procurement" ? undefined : instNo);
     showToast(`ดาวน์โหลด ${filename} แล้ว`);
   } catch (e) {
     alert(e.message || "เกิดข้อผิดพลาดในการสร้างเอกสาร");
@@ -2189,8 +2540,8 @@ function driveArchiveDelete(item) {
 }
 
 // ส่ง .docx ขึ้นโฟลเดอร์ใน Drive (จัดจ้าง / เบิกจ่าย / ส่งมอบ) เลขที่เดียวกันแทนที่ไฟล์เดิม
-function uploadDocToDrive(kind, blob, filename) {
-  const proc = appState.procurement, instNo = appState.payment.installment_no;
+function uploadDocToDrive(kind, blob, filename, instNoOverride) {
+  const proc = appState.procurement, instNo = instNoOverride ?? appState.payment.installment_no;
   const docKey = kind === "procurement" ? procArchiveKey(proc) : payArchiveKey(proc, instNo);
   return blobToBase64(blob).then(b64 => postToGs({
     action: "upload_doc", academic_year: proc.academic_year, installment_no: instNo,
