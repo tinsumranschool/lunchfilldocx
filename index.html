@@ -232,6 +232,17 @@
     .del-acts { display: flex; gap: 8px; justify-content: flex-end; margin-top: 14px; }
     .btn-del-final { background: var(--neg); color: #fff; border: 0; }
     .btn-del-final:disabled { opacity: .35; cursor: not-allowed; }
+    #btn-logout { display: none; }
+    @media (min-width: 761px) {
+      #btn-logout { display: flex; align-items: center; gap: 10px; height: 40px; margin: -14px 0 -10px; padding: 0 10px; width: 100%; border: 0; border-radius: 10px; background: none; color: var(--text-light); cursor: pointer; flex-shrink: 0; opacity: 0; transition: opacity .15s, background .15s; }
+      #btn-logout .ic { font-size: 17px; }
+      #btn-logout:hover, #btn-logout:focus-visible { opacity: 1; background: #ebe9df; color: var(--text-dark); }
+      body.nav-collapsed #btn-logout { justify-content: center; padding: 0; gap: 0; }
+      body.nav-collapsed .nav-tabs button { gap: 0; }
+      body.nav-collapsed #btn-logout .ic { font-size: 18px; }
+    }
+    @media (hover: none) { #btn-logout { opacity: .35; } }
+    .po-sel { width: auto; min-width: 170px; padding: 8px 12px; font-weight: 600; color: var(--primary-dark); }
     pre.code-box {
       background: #14171c; color: #e7e9ee; padding: 14px; border-radius: 10px;
       font-size: 12px; overflow-x: auto; max-height: 300px; line-height: 1.5;
@@ -410,6 +421,7 @@
     <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></symbol>
     <symbol id="i-archive" viewBox="0 0 24 24"><polyline points="21 8 21 21 3 21 3 8"/><rect x="1" y="3" width="22" height="5"/><line x1="10" y1="12" x2="14" y2="12"/></symbol>
     <symbol id="i-edit" viewBox="0 0 24 24"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></symbol>
+    <symbol id="i-logout" viewBox="0 0 24 24"><rect x="4.5" y="10.5" width="15" height="10" rx="2.5"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/><circle cx="12" cy="15.5" r="1.2"/></symbol>
   </svg>
 
   <!-- Topbar -->
@@ -420,6 +432,9 @@
       <span>อาหารกลางวันบ้านถิ่น</span>
       <button type="button" class="nav-toggle" onclick="toggleSidebar()" aria-label="ซ่อนแถบเมนู" title="ซ่อนแถบเมนู"><svg class="ic" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><line x1="9" y1="4" x2="9" y2="20"/></svg></button>
     </div>
+    <button type="button" id="btn-logout" onclick="logout()" title="ออกจากระบบ" aria-label="ออกจากระบบ">
+      <svg class="ic"><use href="#i-logout"/></svg>
+    </button>
 
     <nav class="nav-tabs">
       <button id="tab-btn-procurement" title="จัดจ้าง" aria-label="จัดจ้าง" class="active" onclick="switchTab('procurement')">
@@ -452,7 +467,8 @@
           <button type="button" role="tab" id="proc-tab-info" class="active" aria-selected="true" onclick="switchProcTab('info')">ข้อมูลจัดจ้าง</button>
           <button type="button" role="tab" id="proc-tab-plan" aria-selected="false" onclick="switchProcTab('plan')">งวดงานและรายการอาหาร</button>
         </div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+            <select class="inp po-sel" data-po-sel title="เลือกเลขที่ใบสั่งจ้าง" aria-label="เลือกเลขที่ใบสั่งจ้าง" onchange="switchPo(this.value)"></select>
             <button type="button" onclick="newProcurement()" title="เริ่มจัดจ้างใหม่ (เก็บฉบับปัจจุบันไว้ในคลังเอกสาร)" class="btn btn-outline"><svg class="ic"><use href="#i-plus"/></svg> จัดจ้าง</button>
             <label class="btn btn-outline" style="cursor:pointer" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.querySelector('input').click()}">
               <svg class="ic"><use href="#i-paperclip"/></svg> นำเข้า docx
@@ -517,7 +533,8 @@
           <div>
             <div class="card-title">ข้อมูลเบิกจ่ายและส่งมอบประจำงวด</div>
           </div>
-          <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+            <select id="dl_inst" class="inp" style="width:auto;padding:7px 12px" title="เลือกงวดที่จะดาวน์โหลด" aria-label="เลือกงวดที่จะดาวน์โหลด"></select>
             <button onclick="downloadDoc('payment')" title="ดาวน์โหลดเอกสารเบิกจ่าย (.docx)" class="btn btn-primary">
               <svg class="ic"><use href="#i-download"/></svg> เบิกจ่าย
             </button>
@@ -529,6 +546,7 @@
 
         <div class="sub-box" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:var(--primary-soft);border-color:rgba(193,95,60,0.2)">
           <span style="font-size:13px;font-weight:700;color:var(--primary)">ดึงข้อมูลจากแผนจัดจ้าง:</span>
+          <select class="inp po-sel" data-po-sel title="เลือกเลขที่ใบสั่งจ้างที่จะเชื่อมกับเบิกจ่ายนี้" aria-label="เลือกเลขที่ใบสั่งจ้าง" onchange="switchPo(this.value)" style="width:auto;min-width:150px;padding:5px 10px;font-size:13px"></select>
           <select id="pull_inst_select" class="inp" style="width:auto;min-width:130px;padding:5px 10px;font-size:13px"></select>
           <button type="button" onclick="loadFromProcurementInstallment(document.getElementById('pull_inst_select').value)" class="btn btn-primary btn-sm">
             ดึงวันและเมนูงวดนี้
@@ -822,10 +840,10 @@ const FALLBACK_STATE = {
 let appState = null;
 let dailyPhotos = {};
 const photoSigs = {};
-function photoFileName(k) {
+function photoFileName(k, instNo) {
   const proc = appState.procurement || {};
   const po = proc.po_no ? `_ใบสั่งจ้าง${safeFn(proc.po_no)}` : "";
-  return `อาหาร_ปี${proc.academic_year || "-"}_ภาค${proc.semester || "-"}${po}_งวด${appState.payment.installment_no}_วันที่${k}.jpg`;
+  return `อาหาร_ปี${proc.academic_year || "-"}_ภาค${proc.semester || "-"}${po}_งวด${instNo ?? appState.payment.installment_no}_วันที่${k}.jpg`;
 }
 function photoSig(d) { return String(d).length + ":" + String(d).slice(-48); }
 let shopMode = "payment";
@@ -965,6 +983,7 @@ function populateUI() {
   renderDailyRows();
   renderArchive();
   updateSummary();
+  refreshDlInst(true);
 }
 
 function syncFromUI() {
@@ -1546,8 +1565,8 @@ function buildProcurementCtx() {
   return ctx;
 }
 
-function buildPaymentCtx() {
-  const prof = appState.profile, proc = appState.procurement, pay = appState.payment;
+function buildPaymentCtx(payArg) {
+  const prof = appState.profile, proc = appState.procurement, pay = payArg || appState.payment;
   const students = Number(proc.student_count) || 0, price = Number(proc.price_per_meal) || 0;
   const rows = pay.daily_rows || [], days = rows.length;
   const amt = students * price * days;
@@ -1676,12 +1695,85 @@ function triggerDownload(blob, filename) {
   a.href = url; a.download = filename; document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
 }
 
+/* ===== เลือกเลขที่ใบสั่งจ้างที่ใช้งานอยู่ (ใช้ร่วมกันทั้งหน้าจัดจ้างและหน้าเบิกจ่าย) ===== */
+function poOptions() {
+  const cur = (appState.procurement || {}).po_no || "";
+  const pos = ensureArchive().filter(x => x.doc_type === "procurement" && x.po_no)
+    .sort((a, b) => (b.updated_ms || 0) - (a.updated_ms || 0)).map(x => x.po_no);
+  if (cur && !pos.includes(cur)) pos.unshift(cur);
+  return { cur, pos };
+}
+function refreshPoSel() {
+  const { cur, pos } = poOptions();
+  document.querySelectorAll("[data-po-sel]").forEach(sel => {
+    sel.innerHTML = (cur ? "" : `<option value="">ฉบับใหม่</option>`) + pos.map(p => `<option value="${p}">ใบสั่งจ้าง ${p}</option>`).join("");
+    sel.value = cur;
+  });
+}
+function switchPo(po) {
+  syncFromUI();
+  if (po === ((appState.procurement || {}).po_no || "")) return;
+  const list = ensureArchive();
+  const pe = list.find(x => x.key === procArchiveKey({ po_no: po }));
+  if (!pe || !pe.snapshot) { refreshPoSel(); return; }
+  archiveProcurement(true); archivePayment(true); // เก็บของเดิมไว้ก่อนสลับ
+  const copy = o => JSON.parse(JSON.stringify(o));
+  appState.procurement = copy(pe.snapshot.procurement);
+  appState.procurement.archive_key = pe.key; appState.procurement.archive_po = pe.po_no || "";
+  const pays = list.filter(x => x.doc_type === "payment" && (x.po_no || "") === po)
+    .sort((a, b) => (b.updated_ms || 0) - (a.updated_ms || 0));
+  appState.payment = pays.length ? copy(pays[0].snapshot.payment) : blankPayment();
+  dailyPhotos = {};
+  populateUI();
+  scheduleAutoSave(300);
+  showToast(`สลับไปใบสั่งจ้าง ${po}`);
+}
+document.addEventListener("input", e => { if (e.target && e.target.id === "proc_po_no") { (appState.procurement || {}).po_no = e.target.value; refreshPoSel(); } });
+
+// รายการงวดที่ดาวน์โหลดได้: งวดที่กำลังแก้ + งวดที่เก็บไว้ในคลังของใบสั่งจ้างเดียวกัน
+function dlInstOptions() {
+  const cur = Number(appState.payment.installment_no) || 1, po = (appState.procurement || {}).po_no || "";
+  const set = new Set([cur]);
+  if (po) ensureArchive().forEach(x => { if (x.doc_type === "payment" && (x.po_no || "") === po) set.add(Number(x.installment_no)); });
+  return { cur, list: [...set].filter(n => n > 0).sort((a, b) => a - b) };
+}
+function refreshDlInst(reset) {
+  const sel = document.getElementById("dl_inst"); if (!sel) return;
+  const { cur, list } = dlInstOptions();
+  const prev = reset ? cur : (Number(sel.value) || cur);
+  sel.innerHTML = list.map(n => `<option value="${n}">งวดที่ ${n}</option>`).join("");
+  sel.value = String(list.includes(prev) ? prev : cur);
+}
+document.addEventListener("input", e => { if (e.target && e.target.id === "pay_installment_no") { appState.payment.installment_no = Number(e.target.value) || 1; refreshDlInst(true); } });
+// ดึงรูปของงวดที่ไม่ได้เปิดอยู่จาก Google Drive
+async function fetchPhotosFor(instNo, count) {
+  const out = {};
+  await Promise.all(Array.from({ length: count }, (_, i) => String(i + 1)).map(async k => {
+    try {
+      const d = await gsGet("action=get_photo&file_name=" + encodeURIComponent(photoFileName(k, instNo)));
+      if (d && d.ok && d.data_url) out[k] = d.data_url;
+    } catch (e) {}
+  }));
+  return out;
+}
+
 async function downloadDoc(kind) {
   syncFromUI();
   showToast("กำลังสร้างไฟล์เอกสาร...");
   try {
+    const curInst = Number(appState.payment.installment_no) || 1;
+    const dl = document.getElementById("dl_inst");
+    const wantInst = (kind !== "procurement" && dl && Number(dl.value)) || curInst;
+    const other = wantInst !== curInst;
+    let pay = appState.payment, photos = dailyPhotos;
+    if (other) {
+      const it = ensureArchive().find(x => x.key === payArchiveKey(appState.procurement, wantInst));
+      if (!it || !it.snapshot || !it.snapshot.payment) throw new Error(`ไม่พบข้อมูลเบิกจ่ายงวดที่ ${wantInst} ในคลังเอกสาร`);
+      pay = it.snapshot.payment;
+      if (kind !== "payment") { showToast("กำลังดึงรูปจาก Google Drive..."); photos = await fetchPhotosFor(wantInst, (pay.daily_rows || []).length); }
+    }
     const procCtx = buildProcurementCtx();
-    const payCtx = buildPaymentCtx();
+    const payCtx = buildPaymentCtx(pay);
     const ac = procCtx.academic_year, sem = procCtx.semester, poSafe = safeFn(procCtx.po_no), instNo = payCtx.installment_no;
     const names = {
       procurement: `จัดจ้าง_ภาค${sem}_${ac}_ใบสั่งจ้าง_${poSafe}.docx`,
@@ -1693,14 +1785,14 @@ async function downloadDoc(kind) {
       const z = new JSZip();
       const b1 = await renderDocxClientSide("procurement", procCtx, null);
       const b2 = await renderDocxClientSide("payment", payCtx, null);
-      const b3 = await renderDocxClientSide("menu_photos", payCtx, dailyPhotos);
+      const b3 = await renderDocxClientSide("menu_photos", payCtx, photos);
       z.file(names.procurement, b1);
       z.file(names.payment, b2);
       z.file(names.menu_photos, b3);
       const zBlob = await z.generateAsync({ type: "blob" });
       const zName = `เอกสารอาหารกลางวัน_งวดที่${instNo}_${ac}.zip`;
       triggerDownload(zBlob, zName);
-      archiveProcurement(true); archivePayment(true);
+      if (!other) { archiveProcurement(true); archivePayment(true); }
       uploadDocToDrive("procurement", b1, names.procurement);
       uploadDocToDrive("payment", b2, names.payment);
       uploadDocToDrive("menu_photos", b3, names.menu_photos);
@@ -1709,14 +1801,14 @@ async function downloadDoc(kind) {
     }
 
     const ctx = kind === "procurement" ? procCtx : payCtx;
-    const blob = await renderDocxClientSide(kind, ctx, kind === "menu_photos" ? dailyPhotos : null);
+    const blob = await renderDocxClientSide(kind, ctx, kind === "menu_photos" ? photos : null);
     const filename = names[kind];
     triggerDownload(blob, filename);
 
     // Record in คลังเอกสาร (Archive) & sync to Google Sheet/Drive
-    if (kind === "procurement") archiveProcurement(true); else archivePayment(true);
+    if (!other) { if (kind === "procurement") archiveProcurement(true); else archivePayment(true); }
     uploadDocToDrive(kind, blob, filename);
-    showToast(`ดาวน์โหลด ${filename} และบันทึกเข้าคลังแล้ว`);
+    showToast(`ดาวน์โหลด ${filename} แล้ว`);
   } catch (e) {
     alert(e.message || "เกิดข้อผิดพลาดในการสร้างเอกสาร");
   }
@@ -2217,6 +2309,7 @@ function archiveGroups() {
   return [...map.values()].sort((a, b) => b.t - a.t);
 }
 function renderArchive() {
+  refreshDlInst(false); refreshPoSel();
   const el = document.getElementById("archive-list");
   if (!el) return;
   const groups = archiveGroups();
@@ -2468,6 +2561,11 @@ async function submitPin(e) {
     inp.focus();
   }
   return false;
+}
+async function logout() {
+  if (autoTimer) { clearTimeout(autoTimer); autoTimer = null; await saveState(false); } // ส่งสิ่งที่ค้างอยู่ก่อนออก
+  try { localStorage.removeItem("pin_ok_until"); } catch (e) {}
+  location.reload();
 }
 (function gate() {
   let ok = false;
