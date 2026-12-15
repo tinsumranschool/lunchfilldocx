@@ -731,7 +731,7 @@
       <div class="card-header" style="margin-bottom:12px">
         <div>
           <div id="dl-inst-title" class="card-title">เลือกงวดที่ต้องการดาวน์โหลด</div>
-          <div id="dl-inst-sub" class="card-sub">ติ๊กเลือกงวดที่ต้องการปริ้น (เลือกหลายงวดจะรวมเป็นไฟล์ .docx เดียว)</div>
+          <div id="dl-inst-sub" class="card-sub">ติ๊กเลือกงวดที่ต้องการปริ้น (เลือกหลายงวดจะรวมเป็นไฟล์ .zip แยกไฟล์ตามงวด)</div>
         </div>
         <button type="button" onclick="closeDownloadModal()" class="btn btn-outline btn-sm">ปิด</button>
       </div>
@@ -1772,95 +1772,6 @@ async function renderMergedDocxClientSide(key, items) {
   return await zip.generateAsync({ type: "blob", mimeType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document" });
 }
 
-function formatInstRange(instList) {
-  if (!instList || !instList.length) return "";
-  const sorted = [...instList].map(Number).sort((a, b) => a - b);
-  const ranges = [];
-  let start = sorted[0], end = sorted[0];
-  for (let i = 1; i < sorted.length; i++) {
-    if (sorted[i] === end + 1) end = sorted[i];
-    else { ranges.push(start === end ? `${start}` : `${start}-${end}`); start = end = sorted[i]; }
-  }
-  ranges.push(start === end ? `${start}` : `${start}-${end}`);
-  return ranges.join(", ");
-}
-
-function buildCombinedPaymentCtx(payItems, instList) {
-  if (payItems.length === 1) return buildPaymentCtx(payItems[0]);
-  const prof = appState.profile, proc = appState.procurement;
-  const students = Number(proc.student_count) || 0, price = Number(proc.price_per_meal) || 0;
-  const allRows = [];
-  payItems.forEach(p => {
-    (p.daily_rows || []).forEach(r => allRows.push(r));
-  });
-  const days = allRows.length;
-  const amt = students * price * days;
-  const firstPay = payItems[0] || {};
-  const lastPay = payItems[payItems.length - 1] || {};
-  const taxRate = Number(lastPay.tax_rate_percent ?? firstPay.tax_rate_percent ?? 0) || 0;
-  const tax = Math.round(amt * (taxRate / 100) * 100) / 100;
-  const net = Math.round((amt - tax) * 100) / 100;
-  const annual = Number(proc.annual_budget) || (amt * 10);
-  const pickLast = key => {
-    for (let i = payItems.length - 1; i >= 0; i--) {
-      if (payItems[i] && payItems[i][key]) return payItems[i][key];
-    }
-    return "";
-  };
-  const instDate = pickLast("installment_date");
-  const [dd, dm, dy] = splitThaiDateParts(instDate);
-  const startDate = firstPay.start_date || (allRows[0] && allRows[0].date) || "";
-  const endDate = lastPay.end_date || (allRows[allRows.length - 1] && allRows[allRows.length - 1].date) || "";
-
-  const ctx = {
-    ...prof,
-    semester: proc.semester, academic_year: proc.academic_year, budget_year: proc.budget_year,
-    po_no: proc.po_no, po_date: fmtThaiDate(proc.po_date),
-    student_count: students, price_per_meal: price, daily_total_fmt: fmtInt(students * price),
-    installment_no: formatInstRange(instList),
-    delivery_no: pickLast("delivery_no"),
-    memo_pay_no: pickLast("memo_pay_no"),
-    receipt_no: pickLast("receipt_no"),
-    installment_date: fmtThaiDate(instDate),
-    installment_day: dd, installment_month: dm, installment_year: dy,
-    installment_range_short: (startDate && endDate) ? `${fmtThaiDate(startDate, true)} ถึงวันที่ ${fmtThaiDate(endDate, true)}` : "",
-    installment_days: days,
-    installment_amount_fmt: fmtInt(amt), installment_amount_thai: bahtText(amt),
-    withholding_tax_fmt: fmtDec(tax), net_pay_fmt: fmtDec(net), net_pay_thai: bahtText(net),
-    annual_budget_fmt: fmtInt(annual), annual_budget_thai: bahtText(annual)
-  };
-  const maxIdx = Math.max(10, allRows.length);
-  for (let idx = 1; idx <= maxIdx; idx++) {
-    const r = allRows[idx - 1] || { date: "", menu: "" };
-    ctx[`d${idx}_date_short`] = fmtThaiDate(r.date, true);
-    ctx[`d${idx}_date_full`] = fmtThaiDate(r.date, false);
-    ctx[`d${idx}_menu_inline`] = r.menu || "";
-    ctx[`d${idx}_menu_lines`] = menuToLines(r.menu || "");
-  }
-  ctx._total_rows = allRows.length;
-  return ctx;
-}
-
-function expandPaymentTableRows(xml, totalRows) {
-  if (!totalRows || totalRows <= 10) return xml;
-  const markerIdx = xml.indexOf("d10_date_short");
-  if (markerIdx === -1) return xml;
-  const trStart = Math.max(xml.lastIndexOf("<w:tr>", markerIdx), xml.lastIndexOf("<w:tr ", markerIdx));
-  const trEndTag = xml.indexOf("</w:tr>", markerIdx);
-  if (trStart === -1 || trEndTag === -1) return xml;
-  const trEnd = trEndTag + "</w:tr>".length;
-  const rowTpl = xml.slice(trStart, trEnd);
-  let extraRows = "";
-  for (let k = 11; k <= totalRows; k++) {
-    extraRows += rowTpl
-      .replace(/d10_date_short/g, `d${k}_date_short`)
-      .replace(/d10_date_full/g, `d${k}_date_full`)
-      .replace(/d10_menu_inline/g, `d${k}_menu_inline`)
-      .replace(/d10_menu_lines/g, `d${k}_menu_lines`);
-  }
-  return xml.slice(0, trEnd) + extraRows + xml.slice(trEnd);
-}
-
 async function renderDocxClientSide(key, ctx, photos) {
   const b64 = await fetchTemplateBase64(key);
   const zip = await JSZip.loadAsync(b64, { base64: true });
@@ -1892,9 +1803,6 @@ async function renderDocxClientSide(key, ctx, photos) {
 
   for (const name of xmlFiles) {
     let xml = await zip.file(name).async("string");
-    if (key === "payment" && name === "word/document.xml" && ctx._total_rows > 10) {
-      xml = expandPaymentTableRows(xml, ctx._total_rows);
-    }
     xml = xml.replace(/\{\{\s*([a-zA-Z0-9_]+)\s*\}\}/g, (_, varName) => {
       if (key === "menu_photos" && /^p([1-9]|10)$/.test(varName)) {
         const num = Number(varName.slice(1));
@@ -2052,7 +1960,7 @@ function updateDownloadModalFooter() {
   if (btnText) {
     if (count === 0) btnText.textContent = "เลือกอย่างน้อย 1 งวด";
     else if (count === 1) btnText.textContent = "ดาวน์โหลด (.docx)";
-    else btnText.textContent = `ดาวน์โหลดรวม ${count} งวด (.docx)`;
+    else btnText.textContent = `ดาวน์โหลด ${count} งวด (.zip)`;
   }
 }
 
@@ -2064,7 +1972,7 @@ async function confirmDownloadModal() {
   await downloadMultipleInstallments(kind, instList);
 }
 
-async function resolveInstallmentData(kind, wantInst) {
+async function buildInstallmentDoc(kind, wantInst, procCtx) {
   const curInst = Number(appState.payment.installment_no) || 1;
   const other = wantInst !== curInst;
   let pay = appState.payment, photos = dailyPhotos;
@@ -2077,39 +1985,45 @@ async function resolveInstallmentData(kind, wantInst) {
       photos = await fetchPhotosFor(wantInst, (pay.daily_rows || []).length);
     }
   }
-  return { pay, ctx: buildPaymentCtx(pay), photos: kind === "menu_photos" ? photos : null, other };
+  const payCtx = buildPaymentCtx(pay);
+  const ac = procCtx.academic_year, sem = procCtx.semester, poSafe = safeFn(procCtx.po_no), instNo = payCtx.installment_no;
+  const filename = kind === "payment"
+    ? `เบิกจ่าย_ภาค${sem}_งวดที่${instNo}_${ac}${poSafe ? "_ใบสั่งจ้าง_" + poSafe : ""}.docx`
+    : `ส่งมอบ_ภาค${sem}_งวดที่${instNo}_${ac}${poSafe ? "_ใบสั่งจ้าง_" + poSafe : ""}.docx`;
+  const blob = await renderDocxClientSide(kind, payCtx, kind === "menu_photos" ? photos : null);
+  return { blob, filename, other, instNo };
 }
 
 async function downloadMultipleInstallments(kind, instList) {
   syncFromUI();
-  showToast(instList.length > 1 ? `กำลังรวมเอกสาร ${instList.length} งวดเป็นไฟล์เดียว...` : "กำลังสร้างไฟล์เอกสาร...");
+  showToast(instList.length > 1 ? `กำลังสร้างเอกสาร ${instList.length} งวด...` : "กำลังสร้างไฟล์เอกสาร...");
   try {
     const procCtx = buildProcurementCtx();
-    const resolved = [];
+    if (instList.length === 1) {
+      const { blob, filename, other, instNo } = await buildInstallmentDoc(kind, instList[0], procCtx);
+      triggerDownload(blob, filename);
+      if (!other) archivePayment(true);
+      uploadDocToDrive(kind, blob, filename, instNo);
+      showToast(`ดาวน์โหลด ${filename} แล้ว`);
+      return;
+    }
+
+    const z = new JSZip();
     let hasCurrent = false;
     for (const wantInst of instList) {
-      const item = await resolveInstallmentData(kind, wantInst);
-      resolved.push(item);
-      if (!item.other) hasCurrent = true;
+      const { blob, filename, other, instNo } = await buildInstallmentDoc(kind, wantInst, procCtx);
+      z.file(filename, blob);
+      if (!other) hasCurrent = true;
+      uploadDocToDrive(kind, blob, filename, instNo);
     }
-
-    let blob;
-    if (kind === "payment") {
-      const combinedCtx = buildCombinedPaymentCtx(resolved.map(r => r.pay), instList);
-      blob = await renderDocxClientSide("payment", combinedCtx, null);
-    } else {
-      blob = await renderMergedDocxClientSide(kind, resolved.map(r => ({ ctx: r.ctx, photos: r.photos })));
-    }
-
+    if (hasCurrent) archivePayment(true);
     const ac = procCtx.academic_year, sem = procCtx.semester, poSafe = safeFn(procCtx.po_no);
     const prefix = kind === "payment" ? "เบิกจ่าย" : "ส่งมอบ";
     const instTag = instList.join(",");
-    const filename = `${prefix}_ภาค${sem}_งวดที่${instTag}_${ac}${poSafe ? "_ใบสั่งจ้าง_" + poSafe : ""}.docx`;
-
-    triggerDownload(blob, filename);
-    if (hasCurrent) archivePayment(true);
-    uploadDocToDrive(kind, blob, filename, instTag);
-    showToast(`ดาวน์โหลด ${filename} แล้ว`);
+    const zName = `${prefix}_ภาค${sem}_งวดที่${instTag}_${ac}${poSafe ? "_ใบสั่งจ้าง_" + poSafe : ""}.zip`;
+    const zBlob = await z.generateAsync({ type: "blob" });
+    triggerDownload(zBlob, zName);
+    showToast(`ดาวน์โหลด ${instList.length} งวด (${zName}) แล้ว`);
   } catch (e) {
     alert(e.message || "เกิดข้อผิดพลาดในการสร้างเอกสาร");
   }
