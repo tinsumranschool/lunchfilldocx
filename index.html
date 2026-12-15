@@ -383,7 +383,7 @@
       <button id="tab-btn-settings" title="ตั้งค่า" aria-label="ตั้งค่า" onclick="switchTab('profile')" class="btn btn-outline btn-sm">
         <svg class="ic"><use href="#i-gear"/></svg> ตั้งค่า
       </button>
-      <button onclick="saveState(true)" class="btn btn-soft btn-sm" title="บันทึก" aria-label="บันทึก">
+      <button onclick="saveAll()" class="btn btn-soft btn-sm" title="บันทึก" aria-label="บันทึก">
         <svg class="ic"><use href="#i-save"/></svg>
       </button>
     </div>
@@ -519,7 +519,7 @@
         <div id="daily-rows-container"></div>
       </div>
       <div class="save-bar">
-        <button type="button" onclick="saveState(true)" class="btn btn-primary" title="บันทึกข้อมูล" aria-label="บันทึกข้อมูล"><svg class="ic"><use href="#i-save"/></svg></button>
+        <button type="button" onclick="saveAll()" class="btn btn-primary" title="บันทึกข้อมูล" aria-label="บันทึกข้อมูล"><svg class="ic"><use href="#i-save"/></svg></button>
       </div>
     </section>
 
@@ -529,10 +529,10 @@
         <div class="card-header">
           <div>
             <div class="card-title">คลังเอกสาร</div>
-            <div class="card-sub">ประวัติเอกสารที่สร้างไว้ กดแก้ไข คัดลอก ดาวน์โหลดใหม่ หรือลบได้ทันที</div>
+            <div class="card-sub">เก็บใบสั่งจ้าง และเบิกจ่าย&amp;ส่งมอบ (แยกตามงวด) — เลขที่เดียวกันเก็บฉบับเดียว แก้ไขแล้วอัปเดตทับ และสำรองใน Google Drive อัตโนมัติ</div>
           </div>
-          <button type="button" onclick="saveCurrentToArchive()" class="btn btn-primary btn-sm">
-            <svg class="ic"><use href="#i-plus"/></svg> บันทึกชุดปัจจุบันเข้าคลัง
+          <button type="button" onclick="openArchiveRestore()" class="btn btn-outline btn-sm" title="ดูรายการที่ลบไปแล้วและดึงกลับจาก Google Drive">
+            <svg class="ic"><use href="#i-cloud"/></svg> กู้คืนจาก Drive
           </button>
         </div>
         <div id="archive-list"></div>
@@ -611,6 +611,20 @@
       </div>
     </section>
   </main>
+
+  <!-- Restore from Drive Modal -->
+  <div id="archive-restore-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="card-header">
+        <div>
+          <div class="card-title">กู้คืนจาก Google Drive</div>
+          <div class="card-sub">รายการที่ลบออกจากคลังแล้ว ยังมีสำเนาสำรองอยู่ใน Drive กด “กู้คืน” เพื่อดึงกลับเข้าคลัง</div>
+        </div>
+        <button type="button" onclick="closeArchiveRestore()" class="btn btn-outline btn-sm">ปิด</button>
+      </div>
+      <div id="archive-restore-list"></div>
+    </div>
+  </div>
 
   <!-- Shopping Menu Picker Modal -->
   <div id="menu-shop-modal" class="modal-backdrop hidden">
@@ -742,7 +756,7 @@ const photoSigs = {};
 function photoFileName(k) {
   const proc = appState.procurement || {};
   const po = proc.po_no ? `_ใบสั่งจ้าง${safeFn(proc.po_no)}` : "";
-  return `อาหาร_${proc.academic_year || "-"}${po}_งวด${appState.payment.installment_no}_วันที่${k}.jpg`;
+  return `อาหาร_ปี${proc.academic_year || "-"}_ภาค${proc.semester || "-"}${po}_งวด${appState.payment.installment_no}_วันที่${k}.jpg`;
 }
 function photoSig(d) { return String(d).length + ":" + String(d).slice(-48); }
 let shopMode = "payment";
@@ -779,6 +793,7 @@ async function init() {
   }
 
   localStorage.setItem("gs_webapp_url", getGsUrl());
+  migrateArchive();
   populateUI();
   loadTemplates();
 }
@@ -1536,6 +1551,10 @@ async function downloadDoc(kind) {
       const zBlob = await z.generateAsync({ type: "blob" });
       const zName = `เอกสารอาหารกลางวัน_งวดที่${instNo}_${ac}.zip`;
       triggerDownload(zBlob, zName);
+      archiveProcurement(true); archivePayment(true);
+      uploadDocToDrive("procurement", b1, names.procurement);
+      uploadDocToDrive("payment", b2, names.payment);
+      uploadDocToDrive("menu_photos", b3, names.menu_photos);
       showToast(`ดาวน์โหลด ${zName} สำเร็จ`);
       return;
     }
@@ -1546,17 +1565,8 @@ async function downloadDoc(kind) {
     triggerDownload(blob, filename);
 
     // Record in คลังเอกสาร (Archive) & sync to Google Sheet/Drive
-    addArchiveEntry(kind, filename);
-    blobToBase64(blob).then(b64 => {
-      postToGs({
-        action: "upload_doc",
-        academic_year: ac,
-        installment_no: instNo,
-        doc_type: kind,
-        file_name: filename,
-        content_base64: b64
-      });
-    });
+    if (kind === "procurement") archiveProcurement(true); else archivePayment(true);
+    uploadDocToDrive(kind, blob, filename);
     showToast(`ดาวน์โหลด ${filename} และบันทึกเข้าคลังแล้ว`);
   } catch (e) {
     alert(e.message || "เกิดข้อผิดพลาดในการสร้างเอกสาร");
@@ -1731,107 +1741,6 @@ async function importProcurementDoc(input) {
 }
 
 /* ===== คลังเอกสาร (Document Archive) ===== */
-function ensureArchive() {
-  if (!Array.isArray(appState.archive)) appState.archive = [];
-  const seen = new Set();
-  const deduped = [];
-  for (const item of appState.archive) {
-    if (!item) continue;
-    const key = `${item.doc_type || ""}::${item.filename || ""}`;
-    if (seen.has(key)) continue;
-    seen.add(key);
-    deduped.push(item);
-  }
-  if (deduped.length !== appState.archive.length) appState.archive = deduped;
-  return appState.archive;
-}
-function addArchiveEntry(kind, filename) {
-  const list = ensureArchive();
-  const now = new Date();
-  const ts = `${now.getDate()}/${now.getMonth() + 1}/${now.getFullYear() + 543} ${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
-  const labelMap = { procurement: "จัดจ้าง", payment: "เบิกจ่าย", menu_photos: "ส่งมอบ&รูปภาพ" };
-  for (let i = list.length - 1; i >= 0; i--) {
-    if (list[i].doc_type === kind && list[i].filename === filename) list.splice(i, 1);
-  }
-  list.unshift({
-    id: String(Date.now()),
-    created_at: ts,
-    doc_type: kind,
-    doc_label: labelMap[kind] || kind,
-    filename: filename,
-    installment_no: appState.payment.installment_no,
-    academic_year: appState.procurement.academic_year,
-    snapshot: JSON.parse(JSON.stringify({ procurement: appState.procurement, payment: appState.payment }))
-  });
-  if (list.length > 30) list.length = 30;
-  renderArchive();
-  saveState(false);
-}
-function saveCurrentToArchive() {
-  syncFromUI();
-  const ac = appState.procurement.academic_year, instNo = appState.payment.installment_no;
-  addArchiveEntry("payment", `ชุดข้อมูล_ภาค${appState.procurement.semester || "-"}_งวดที่${instNo}_${ac}${appState.procurement.po_no ? "_ใบสั่งจ้าง_" + safeFn(appState.procurement.po_no) : ""}`);
-  showToast("บันทึกชุดปัจจุบันเข้าคลังเอกสารแล้ว");
-}
-function editArchiveItem(id) {
-  const item = ensureArchive().find(x => x.id === id);
-  if (!item || !item.snapshot) return;
-  // เก็บงานจัดจ้างที่กำลังทำอยู่เข้าคลังก่อน (ถ้าไม่ใช่ฉบับเดียวกัน) กันข้อมูลหาย
-  if ((appState.procurement || {}).archive_id !== item.snapshot.procurement.archive_id || item.doc_type !== "procurement") archiveProcurement(true);
-  appState.procurement = JSON.parse(JSON.stringify(item.snapshot.procurement));
-  if (item.doc_type === "procurement") appState.procurement.archive_id = item.id;
-  appState.payment = JSON.parse(JSON.stringify(item.snapshot.payment));
-  populateUI();
-  switchTab(item.doc_type === "procurement" ? "procurement" : "payment");
-  showToast(`โหลด "${item.filename}" มาแก้ไขแล้ว`);
-}
-function duplicateArchiveItem(id) {
-  const list = ensureArchive();
-  const item = list.find(x => x.id === id);
-  if (!item) return;
-  const copy = JSON.parse(JSON.stringify(item));
-  copy.id = String(Date.now());
-  const now = new Date();
-  copy.created_at = `${now.getDate()}/${now.getMonth() + 1}/${now.getFullYear() + 543} ${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
-  copy.filename = `${item.filename} (สำเนา)`;
-  list.unshift(copy);
-  renderArchive();
-  saveState(false);
-  showToast("คัดลอกเอกสารในคลังแล้ว");
-}
-function deleteArchiveItem(id) {
-  const list = ensureArchive();
-  const idx = list.findIndex(x => x.id === id);
-  if (idx >= 0) {
-    list.splice(idx, 1);
-    renderArchive();
-    saveState(false);
-    showToast("ลบออกจากคลังเอกสารแล้ว");
-  }
-}
-function renderArchive() {
-  const el = document.getElementById("archive-list");
-  if (!el) return;
-  const list = ensureArchive();
-  if (!list.length) {
-    el.innerHTML = `<div class="sub-box" style="text-align:center;color:var(--text-muted);padding:28px">ยังไม่มีประวัติเอกสารในคลัง — เมื่อบันทึกจัดจ้าง กด “+ จัดจ้าง” ดาวน์โหลด .docx หรือกดบันทึกเข้าคลัง ประวัติจะแสดงที่นี่</div>`;
-    return;
-  }
-  el.innerHTML = list.map(item => `
-    <div class="sub-box" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px">
-      <div>
-        <div style="font-weight:700;font-size:14px">${item.filename}</div>
-        <div class="card-sub">${archiveSubline(item)}</div>
-      </div>
-      <div style="display:flex;gap:6px;flex-wrap:wrap">
-        <button type="button" onclick="editArchiveItem('${item.id}')" class="btn btn-primary btn-sm"><svg class="ic"><use href="#i-edit"/></svg> แก้ไข</button>
-        <button type="button" onclick="duplicateArchiveItem('${item.id}')" class="btn btn-outline btn-sm"><svg class="ic"><use href="#i-copy"/></svg> คัดลอก</button>
-        <button type="button" onclick="deleteArchiveItem('${item.id}')" class="btn btn-danger-soft btn-sm"><svg class="ic"><use href="#i-trash"/></svg> ลบ</button>
-      </div>
-    </div>
-  `).join("");
-}
-
 async function loadTemplates() {
   let list = TEMPLATE_META.map(m => ({ ...m, exists: !!templateB64Cache[m.key], size_kb: 0 }));
   let online = false;
@@ -1980,7 +1889,7 @@ async function loadFromGoogleSheet() {
   if (!url) return alert("กรุณาวาง Web App URL ก่อนครับ");
   const res = await fetch(`${url}?action=load_state`);
   const data = await res.json();
-  if (data.ok && data.state) { appState = data.state; populateUI(); saveState(false); showToast("ดึงข้อมูลจาก Google Sheet เรียบร้อย"); }
+  if (data.ok && data.state) { appState = data.state; migrateArchive(); populateUI(); saveState(false); showToast("ดึงข้อมูลจาก Google Sheet เรียบร้อย"); }
   else alert("ยังไม่มีข้อมูลใน Google Sheet นี้");
 }
 
@@ -2010,47 +1919,120 @@ function procurementHasData(p) {
   return (p.installments || []).some(i => (i.selected_dates && i.selected_dates.length) || i.start_date || (i.menus || []).some(m => m));
 }
 // เก็บ/อัปเดตจัดจ้างปัจจุบันในคลังเอกสาร (ฉบับเดียวกันจะอัปเดตทับรายการเดิม ไม่เกิดซ้ำ)
+/* ===== คลังเอกสาร: จัดจ้าง / เบิกจ่าย&ส่งมอบ (เลขที่เดียวกันเก็บฉบับเดียว + สำรองใน Google Drive) ===== */
+const ARCHIVE_LABELS = { procurement: "จัดจ้าง", payment: "เบิกจ่าย&ส่งมอบ" };
+function nowThaiTs() {
+  const n = new Date();
+  return `${n.getDate()}/${n.getMonth() + 1}/${n.getFullYear() + 543} ${String(n.getHours()).padStart(2, "0")}:${String(n.getMinutes()).padStart(2, "0")}`;
+}
+function ensureArchive() {
+  if (!Array.isArray(appState.archive)) appState.archive = [];
+  return appState.archive;
+}
+function procArchiveKey(proc, fallbackId) {
+  return proc.po_no ? `จัดจ้าง_ใบสั่งจ้าง_${safeFn(proc.po_no)}` : `จัดจ้าง_ร่าง_${proc.archive_id || fallbackId || "x"}`;
+}
+function payArchiveKey(proc, instNo) {
+  return proc.po_no
+    ? `เบิกจ่ายและส่งมอบ_ใบสั่งจ้าง_${safeFn(proc.po_no)}_งวดที่${instNo}`
+    : `เบิกจ่ายและส่งมอบ_ร่าง_ภาค${proc.semester || "-"}_${proc.academic_year || "-"}_งวดที่${instNo}`;
+}
+const encKey = k => encodeURIComponent(k);
+
+// ส่งไป Google Drive (อัปเดตไฟล์เดิมทับ ไม่สร้างสำเนาเก่าค้าง)
+function driveArchiveUpsert(item, prevKey) {
+  postToGs({ action: "archive_upsert", prev_key: prevKey || "", item });
+}
+function driveArchiveDelete(item) {
+  postToGs({ action: "archive_delete", key: item.key, doc_type: item.doc_type });
+}
+
+// ส่ง .docx ขึ้นโฟลเดอร์ใน Drive (จัดจ้าง / เบิกจ่าย / ส่งมอบ) เลขที่เดียวกันแทนที่ไฟล์เดิม
+function uploadDocToDrive(kind, blob, filename) {
+  const proc = appState.procurement, instNo = appState.payment.installment_no;
+  const docKey = kind === "procurement" ? procArchiveKey(proc) : payArchiveKey(proc, instNo);
+  return blobToBase64(blob).then(b64 => postToGs({
+    action: "upload_doc", academic_year: proc.academic_year, installment_no: instNo,
+    doc_type: kind, file_name: filename, doc_key: docKey, content_base64: b64
+  }));
+}
+
+function putArchiveItem(item, prevKey) {
+  const list = ensureArchive();
+  // เลขที่เดียวกัน = ฉบับเดียว : ลบของเดิม (คีย์เดิม/คีย์ใหม่) ออกก่อนใส่ฉบับล่าสุด
+  for (let i = list.length - 1; i >= 0; i--) {
+    if (list[i].key === item.key || (prevKey && list[i].key === prevKey)) list.splice(i, 1);
+  }
+  list.unshift(item);
+  driveArchiveUpsert(item, prevKey && prevKey !== item.key ? prevKey : "");
+  renderArchive();
+}
+
+// เก็บ/อัปเดตจัดจ้างปัจจุบัน (เลขที่ใบสั่งจ้างเดียวกัน = ฉบับเดียว)
 function archiveProcurement(silent) {
   syncFromUI();
   const proc = appState.procurement;
   if (!procurementHasData(proc)) return false;
-  const list = ensureArchive();
-  const sem = proc.semester || "-", ac = proc.academic_year || "-";
-  const filename = proc.po_no
-    ? `จัดจ้าง_ภาค${sem}_${ac}_ใบสั่งจ้าง_${safeFn(proc.po_no)}.docx`
-    : `จัดจ้าง_ร่าง_ภาค${sem}_${ac}`;
-  let item = proc.archive_id ? list.find(x => x.doc_type === "procurement" && x.id === proc.archive_id) : null;
-  if (!item) item = list.find(x => x.doc_type === "procurement" && x.filename === filename);
-  const now = new Date();
-  const ts = `${now.getDate()}/${now.getMonth() + 1}/${now.getFullYear() + 543} ${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
-  if (!item) {
-    item = { id: String(Date.now()), doc_type: "procurement", doc_label: "จัดจ้าง" };
-  } else {
-    list.splice(list.indexOf(item), 1);
-  }
-  proc.archive_id = item.id;
-  Object.assign(item, {
-    created_at: ts, filename, installment_no: appState.payment.installment_no, academic_year: proc.academic_year,
-    snapshot: JSON.parse(JSON.stringify({ procurement: proc, payment: appState.payment }))
-  });
-  list.unshift(item);
-  if (list.length > 30) list.length = 30;
-  renderArchive();
+  if (!proc.po_no && !proc.archive_id) proc.archive_id = String(Date.now());
+  const key = procArchiveKey(proc);
+  const prevKey = proc.archive_key || "";
+  const oldPo = proc.archive_po || "";
+  const item = {
+    _v: 2, key, doc_type: "procurement", doc_label: ARCHIVE_LABELS.procurement, filename: key,
+    created_at: nowThaiTs(), updated_ms: Date.now(), installment_no: "", academic_year: proc.academic_year,
+    po_no: proc.po_no || "", snapshot: { procurement: JSON.parse(JSON.stringify(proc)) }
+  };
+  proc.archive_key = key; proc.archive_po = proc.po_no || "";
+  item.snapshot.procurement.archive_key = key; item.snapshot.procurement.archive_po = proc.po_no || "";
+  putArchiveItem(item, prevKey);
+  if (prevKey && prevKey !== key) postToGs({ action: "docs_trash", keys: [prevKey] }); // .docx เก่าที่ใช้เลขเดิมล้าสมัยแล้ว
+  if (prevKey && oldPo !== (proc.po_no || "")) rekeyPaymentItems(oldPo, proc);
   if (!silent) showToast("บันทึกจัดจ้างเข้าคลังเอกสารแล้ว");
   return true;
 }
-function saveProcurement() {
-  archiveProcurement(true);
-  saveState(true);
+// แก้เลขที่ใบสั่งจ้าง → เบิกจ่าย&ส่งมอบที่ผูกกับเลขเดิม ย้ายไปเลขใหม่ตามด้วย
+function rekeyPaymentItems(oldPo, proc) {
+  const list = ensureArchive();
+  const staleKeys = [];
+  list.filter(x => x.doc_type === "payment" && (x.po_no || "") === oldPo).forEach(x => {
+    const oldKey = x.key; staleKeys.push(oldKey);
+    x.po_no = proc.po_no || "";
+    x.key = payArchiveKey(proc, x.installment_no); x.filename = x.key;
+    x.snapshot.procurement = JSON.parse(JSON.stringify(proc));
+    for (let i = list.length - 1; i >= 0; i--) if (list[i] !== x && list[i].key === x.key) list.splice(i, 1);
+    driveArchiveUpsert(x, oldKey);
+  });
+  if (staleKeys.length) postToGs({ action: "docs_trash", keys: staleKeys });
 }
+// เก็บ/อัปเดตเบิกจ่าย&ส่งมอบ : 1 รายการต่อ ใบสั่งจ้าง + งวด
+function archivePayment(silent) {
+  syncFromUI();
+  const pay = appState.payment, proc = appState.procurement;
+  if (!(pay.daily_rows || []).length && !pay.delivery_no && !pay.memo_pay_no && !pay.receipt_no) return false;
+  archiveProcurement(true);
+  const key = payArchiveKey(proc, pay.installment_no);
+  const item = {
+    _v: 2, key, doc_type: "payment", doc_label: ARCHIVE_LABELS.payment, filename: key,
+    created_at: nowThaiTs(), updated_ms: Date.now(), installment_no: pay.installment_no, academic_year: proc.academic_year,
+    po_no: proc.po_no || "",
+    snapshot: { payment: JSON.parse(JSON.stringify(pay)), procurement: JSON.parse(JSON.stringify(proc)) }
+  };
+  putArchiveItem(item, "");
+  if (!silent) showToast("บันทึกเบิกจ่าย&ส่งมอบเข้าคลังเอกสารแล้ว");
+  return true;
+}
+function saveProcurement() { archiveProcurement(true); saveState(true); }
+function savePayment() { archivePayment(true); saveState(true); }
+function saveAll() { archiveProcurement(true); archivePayment(true); saveState(true); }
+
 function newProcurement() {
   syncFromUI();
   const has = procurementHasData(appState.procurement);
   const msg = has
-    ? "เริ่มจัดจ้างฉบับใหม่?\n\nจัดจ้างฉบับปัจจุบันจะถูกเก็บไว้ในเมนู “คลังเอกสาร” (เข้าไปแก้ไข คัดลอก หรือดาวน์โหลดใหม่ได้)\nแล้วหน้าจัดจ้างและหน้าเบิกจ่ายจะถูกล้างให้กรอกใหม่ (ข้อมูลโรงเรียน เจ้าหน้าที่ กรรมการ ผู้รับจ้าง คงเดิม)"
+    ? "เริ่มจัดจ้างฉบับใหม่?\n\nจัดจ้างและเบิกจ่ายฉบับปัจจุบันจะถูกเก็บไว้ในเมนู “คลังเอกสาร” (และสำรองใน Google Drive)\nแล้วหน้าจัดจ้างและหน้าเบิกจ่ายจะถูกล้างให้กรอกใหม่ (ข้อมูลโรงเรียน เจ้าหน้าที่ กรรมการ ผู้รับจ้าง คงเดิม)"
     : "ล้างหน้าจัดจ้างให้ว่างเพื่อกรอกใหม่?";
   if (!confirm(msg)) return;
-  archiveProcurement(true);
+  archiveProcurement(true); archivePayment(true);
   appState.procurement = blankProcurement();
   appState.payment = blankPayment();
   dailyPhotos = {};
@@ -2060,13 +2042,182 @@ function newProcurement() {
   saveState(false);
   showToast(has ? "เก็บฉบับเดิมไว้ในคลังเอกสารแล้ว — เริ่มจัดจ้างใหม่ได้เลย" : "ล้างข้อมูลแล้ว");
 }
+
 function archiveSubline(item) {
-  const proc = (item.snapshot && item.snapshot.procurement) || {};
+  const snap = item.snapshot || {};
   if (item.doc_type === "procurement") {
-    const n = (proc.installments || []).length;
-    return `ประเภท: ${item.doc_label} • ใบสั่งจ้าง ${proc.po_no || "-"} • ภาค ${proc.semester || "-"} ปี ${proc.academic_year || "-"} • ${n} งวด • ${item.created_at}`;
+    const p = snap.procurement || {};
+    return `ใบสั่งจ้างเลขที่ ${p.po_no || "-"} • ภาค ${p.semester || "-"} ปี ${p.academic_year || "-"} • ${(p.installments || []).length} งวด • อัปเดต ${item.created_at}`;
   }
-  return `ประเภท: ${item.doc_label} • งวดที่ ${item.installment_no} ปี ${item.academic_year} • ${item.created_at}`;
+  const pay = snap.payment || {};
+  const d = pay.installment_date ? fmtThaiDate(pay.installment_date) : "-";
+  return `ใบสั่งจ้างเลขที่ ${item.po_no || "-"} • งวดที่ ${item.installment_no} • ส่งมอบเลขที่ ${pay.delivery_no || "-"} • วันที่ส่งมอบ ${d} • อัปเดต ${item.created_at}`;
+}
+function renderArchive() {
+  const el = document.getElementById("archive-list");
+  if (!el) return;
+  const list = ensureArchive();
+  if (!list.length) {
+    el.innerHTML = `<div class="sub-box" style="text-align:center;color:var(--text-muted);padding:28px">ยังไม่มีเอกสารในคลัง — เมื่อกดบันทึก ดาวน์โหลด หรือกด “+ จัดจ้าง” ระบบจะเก็บเข้าคลังและสำรองใน Google Drive ให้อัตโนมัติ</div>`;
+    return;
+  }
+  const card = item => {
+    const k = encKey(item.key);
+    return `
+    <div class="sub-box" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px">
+      <div>
+        <div style="font-weight:700;font-size:14px">${item.filename}</div>
+        <div class="card-sub">${archiveSubline(item)}</div>
+      </div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap">
+        <button type="button" onclick="editArchiveItem('${k}')" class="btn btn-primary btn-sm"><svg class="ic"><use href="#i-edit"/></svg> แก้ไข</button>
+        ${item.doc_type === "procurement" ? `<button type="button" onclick="duplicateArchiveItem('${k}')" class="btn btn-outline btn-sm" title="ใช้ฉบับนี้เป็นแบบ สร้างจัดจ้างฉบับร่างใหม่"><svg class="ic"><use href="#i-copy"/></svg> ใช้เป็นแบบ</button>` : ""}
+        <button type="button" onclick="deleteArchiveItem('${k}')" class="btn btn-danger-soft btn-sm"><svg class="ic"><use href="#i-trash"/></svg> ลบ</button>
+      </div>
+    </div>`;
+  };
+  const procs = list.filter(x => x.doc_type === "procurement").sort((a, b) => (b.updated_ms || 0) - (a.updated_ms || 0));
+  const pays = list.filter(x => x.doc_type === "payment").sort((a, b) =>
+    String(a.po_no).localeCompare(String(b.po_no)) || Number(a.installment_no) - Number(b.installment_no));
+  const sec = (title, arr) => arr.length ? `<div class="lbl" style="margin:14px 0 6px">${title} (${arr.length})</div>${arr.map(card).join("")}` : "";
+  el.innerHTML = sec("จัดจ้าง", procs) + sec("เบิกจ่าย & ส่งมอบ (แยกตามงวด)", pays);
+}
+
+function editArchiveItem(enc) {
+  const key = decodeURIComponent(enc);
+  const list = ensureArchive();
+  const item = list.find(x => x.key === key);
+  if (!item || !item.snapshot) return;
+  // เก็บงานที่กำลังทำอยู่ไว้ก่อน กันข้อมูลหาย
+  archiveProcurement(true); archivePayment(true);
+  const copy = o => JSON.parse(JSON.stringify(o));
+  if (item.doc_type === "procurement") {
+    appState.procurement = copy(item.snapshot.procurement);
+    appState.procurement.archive_key = item.key; appState.procurement.archive_po = item.po_no || "";
+    const pays = list.filter(x => x.doc_type === "payment" && (x.po_no || "") === (item.po_no || "") && item.po_no)
+      .sort((a, b) => (b.updated_ms || 0) - (a.updated_ms || 0));
+    appState.payment = pays.length ? copy(pays[0].snapshot.payment) : blankPayment();
+  } else {
+    const pe = item.po_no ? list.find(x => x.key === procArchiveKey({ po_no: item.po_no })) : null;
+    appState.procurement = copy((pe && pe.snapshot.procurement) || item.snapshot.procurement);
+    appState.payment = copy(item.snapshot.payment);
+  }
+  dailyPhotos = {};
+  populateUI();
+  switchTab(item.doc_type === "procurement" ? "procurement" : "payment");
+  showToast(`โหลด "${item.filename}" มาแก้ไขแล้ว`);
+}
+// ใช้ฉบับในคลังเป็นแบบ → ฉบับร่างใหม่ (ล้างเลขที่ใบสั่งจ้าง) ไม่สร้างซ้ำในคลัง
+function duplicateArchiveItem(enc) {
+  const item = ensureArchive().find(x => x.key === decodeURIComponent(enc));
+  if (!item || item.doc_type !== "procurement") return;
+  if (!confirm("ใช้ฉบับนี้เป็นแบบสร้างจัดจ้างฉบับใหม่?\n\nระบบจะเก็บงานปัจจุบันไว้ในคลัง แล้วโหลดข้อมูลฉบับนี้มาเป็นฉบับร่าง (ล้างเลขที่/วันที่ใบสั่งจ้างให้กรอกใหม่)")) return;
+  archiveProcurement(true); archivePayment(true);
+  const p = JSON.parse(JSON.stringify(item.snapshot.procurement));
+  delete p.archive_key; delete p.archive_po; delete p.archive_id;
+  p.po_no = ""; p.po_date = "";
+  appState.procurement = p;
+  appState.payment = blankPayment();
+  dailyPhotos = {};
+  populateUI();
+  switchTab("procurement");
+  showToast("โหลดเป็นฉบับร่างใหม่แล้ว — กรอกเลขที่ใบสั่งจ้างแล้วกดบันทึก");
+}
+function deleteArchiveItem(enc) {
+  const key = decodeURIComponent(enc);
+  const list = ensureArchive();
+  const idx = list.findIndex(x => x.key === key);
+  if (idx < 0) return;
+  const item = list[idx];
+  if (!confirm(`แน่ใจหรือไม่ว่าจะลบ\n“${item.filename}”\nออกจากคลังเอกสาร?\n\nลบแล้วรายการจะหายไปจากคลังนี้ทันที\n(ระบบเก็บสำเนาสำรองไว้ใน Google Drive — ถ้าเผลอลบ กดปุ่ม “กู้คืนจาก Drive” เพื่อดึงกลับได้)`)) return;
+  list.splice(idx, 1);
+  driveArchiveDelete(item);
+  if ((appState.procurement || {}).archive_key === key) { delete appState.procurement.archive_key; delete appState.procurement.archive_po; }
+  renderArchive();
+  saveState(false);
+  showToast("ลบออกจากคลังแล้ว (ยังมีสำรองใน Google Drive)");
+}
+
+/* ----- กู้คืนจาก Google Drive ----- */
+async function gsGet(params) {
+  const url = getGsUrl();
+  if (!url) throw new Error("ยังไม่ได้ตั้งค่า Web App URL ของ Google Sheet");
+  const res = await fetch(`${url}?${params}`);
+  return res.json();
+}
+async function openArchiveRestore() {
+  document.getElementById("archive-restore-modal").classList.remove("hidden");
+  const box = document.getElementById("archive-restore-list");
+  box.innerHTML = `<div class="sub-box" style="text-align:center;color:var(--text-muted)">กำลังดึงรายการจาก Google Drive...</div>`;
+  try {
+    const data = await gsGet("action=archive_list_deleted");
+    if (!data.ok) throw new Error(data.error || "ดึงรายการไม่สำเร็จ");
+    const rows = data.items || [];
+    if (!rows.length) { box.innerHTML = `<div class="sub-box" style="text-align:center;color:var(--text-muted)">ไม่มีรายการที่ถูกลบใน Drive</div>`; return; }
+    box.innerHTML = rows.map(r => `
+      <div class="sub-box" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px">
+        <div>
+          <div style="font-weight:700;font-size:14px">${r.filename || r.key}</div>
+          <div class="card-sub">${r.doc_label || ""} • ลบเมื่อ ${r.deleted_at || "-"}</div>
+        </div>
+        <button type="button" onclick="restoreArchiveItem('${encKey(r.key)}')" class="btn btn-primary btn-sm">กู้คืน</button>
+      </div>`).join("");
+  } catch (e) {
+    box.innerHTML = `<div class="sub-box" style="color:#b42318">${e.message || e}</div>`;
+  }
+}
+function closeArchiveRestore() { document.getElementById("archive-restore-modal").classList.add("hidden"); }
+async function restoreArchiveItem(enc) {
+  const key = decodeURIComponent(enc);
+  const list = ensureArchive();
+  if (list.some(x => x.key === key) && !confirm("ในคลังมีรายการเลขที่เดียวกันอยู่แล้ว ต้องการแทนที่ด้วยฉบับที่กู้คืนหรือไม่?")) return;
+  try {
+    const data = await gsGet(`action=archive_restore&key=${encodeURIComponent(key)}`);
+    if (!data.ok || !data.item) throw new Error(data.error || "กู้คืนไม่สำเร็จ");
+    const item = data.item;
+    for (let i = list.length - 1; i >= 0; i--) if (list[i].key === item.key) list.splice(i, 1);
+    item.updated_ms = Date.now();
+    list.unshift(item);
+    renderArchive();
+    saveState(false);
+    showToast(`กู้คืน "${item.filename}" เข้าคลังแล้ว`);
+    openArchiveRestore();
+  } catch (e) { alert(e.message || e); }
+}
+
+/* ----- ย้ายคลังรุ่นเก่า → รูปแบบใหม่ (1 เลขที่ = 1 รายการ) แล้วซิงก์ขึ้น Drive ครั้งแรก ----- */
+function migrateArchive() {
+  const old = Array.isArray(appState.archive) ? appState.archive : [];
+  const out = [], seen = new Set();
+  let changed = false;
+  for (const it of old) {
+    if (!it || !it.snapshot) { changed = true; continue; }
+    let n = it;
+    if (it._v !== 2) {
+      changed = true;
+      const proc = it.snapshot.procurement || {}, pay = it.snapshot.payment || {};
+      if (it.doc_type === "procurement") {
+        const key = procArchiveKey(proc, it.id);
+        n = { _v: 2, key, doc_type: "procurement", doc_label: ARCHIVE_LABELS.procurement, filename: key, created_at: it.created_at,
+          updated_ms: Number(it.id) || 0, installment_no: "", academic_year: proc.academic_year, po_no: proc.po_no || "",
+          snapshot: { procurement: proc } };
+      } else {
+        const key = payArchiveKey(proc, pay.installment_no);
+        n = { _v: 2, key, doc_type: "payment", doc_label: ARCHIVE_LABELS.payment, filename: key, created_at: it.created_at,
+          updated_ms: Number(it.id) || 0, installment_no: pay.installment_no, academic_year: proc.academic_year, po_no: proc.po_no || "",
+          snapshot: { payment: pay, procurement: proc } };
+      }
+    }
+    if (seen.has(n.key)) { changed = true; continue; } // รายการใหม่สุดมาก่อน เก็บฉบับแรกที่เจอ
+    seen.add(n.key); out.push(n);
+  }
+  if (changed) appState.archive = out;
+  if (changed || !appState.archive_drive_synced) {
+    appState.archive_drive_synced = true;
+    const toSync = (appState.archive || []).slice();
+    (async () => { for (const it of toSync) { driveArchiveUpsert(it, ""); await new Promise(r => setTimeout(r, 500)); } })();
+    setTimeout(() => saveState(false), 0);
+  }
 }
 
 init();
